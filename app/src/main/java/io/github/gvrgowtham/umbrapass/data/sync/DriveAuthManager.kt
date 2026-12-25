@@ -55,11 +55,13 @@ class DriveAuthManager(private val context: Context) {
         null
     }
 
-    fun extractTokenFromActivityResult(data: Intent?): String? = try {
+    fun extractTokenFromActivityResult(data: Intent?): String? {
         if (data == null) return null
-        authClient.getAuthorizationResultFromIntent(data).accessToken
-    } catch (_: Exception) {
-        null
+        return try {
+            authClient.getAuthorizationResultFromIntent(data).accessToken
+        } catch (_: Exception) {
+            null
+        }
     }
 
     companion object {
