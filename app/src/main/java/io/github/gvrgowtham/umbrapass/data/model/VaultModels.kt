@@ -1,0 +1,86 @@
+package io.github.gvrgowtham.umbrapass.data.model
+
+import kotlinx.serialization.Serializable
+
+enum class VaultCategory(val displayName: String) {
+    LOGIN("Logins"),
+    BANKING("Banking"),
+    SOCIAL("Social"),
+    WORK("Work"),
+    WIFI("Wi-Fi"),
+    OTHER("Other");
+
+    companion object {
+        fun fromName(name: String): VaultCategory =
+            entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: LOGIN
+    }
+}
+
+/**
+ * Sensitive fields stored strictly as AES-256-GCM ciphertext inside Room and Drive backups.
+ */
+@Serializable
+data class VaultSecretPayload(
+    val username: String = "",
+    val password: String = "",
+    val url: String = "",
+    val notes: String = ""
+)
+
+/**
+ * Non-secret metadata visible in the vault list before biometric unlock,
+ * and used by AutofillService to match target apps/domains prior to revealing secrets.
+ */
+data class VaultEntrySummary(
+    val id: String,
+    val title: String,
+    val category: VaultCategory,
+    val websiteDomain: String,
+    val appPackageName: String,
+    val isFavorite: Boolean,
+    val createdAtEpochMs: Long,
+    val updatedAtEpochMs: Long
+)
+
+/**
+ * Fully decrypted credential held only transiently in UI/Autofill during an active unlock session.
+ */
+data class VaultEntryDecrypted(
+    val id: String,
+    val title: String,
+    val category: VaultCategory,
+    val websiteDomain: String,
+    val appPackageName: String,
+    val username: String,
+    val password: String,
+    val url: String,
+    val notes: String,
+    val isFavorite: Boolean,
+    val createdAtEpochMs: Long,
+    val updatedAtEpochMs: Long
+)
+
+/**
+ * Serializable record included inside the opaque AES-256-GCM Drive backup blob.
+ * Tombstones (deletedAtEpochMs != null) enable conflict-free Last-Write-Wins merges.
+ */
+@Serializable
+data class VaultBackupRecord(
+    val id: String,
+    val title: String,
+    val category: String,
+    val websiteDomain: String,
+    val appPackageName: String,
+    val encryptedPayloadBase64: String,
+    val isFavorite: Boolean,
+    val createdAtEpochMs: Long,
+    val updatedAtEpochMs: Long,
+    val deletedAtEpochMs: Long? = null
+)
+
+@Serializable
+data class VaultBackupSnapshot(
+    val schemaVersion: Int = 1,
+    val exportedAtEpochMs: Long,
+    val records: List<VaultBackupRecord>
+)

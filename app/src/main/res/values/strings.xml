@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">UmbraPass</string>
+    <string name="autofill_service_name">UmbraPass Autofill</string>
+    <string name="autofill_unlock_title">Unlock with UmbraPass</string>
+    <string name="autofill_unlock_subtitle">Verify fingerprint to autofill</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Glowing eclipse crescent ring (Umbra) -->
+    <path
+        android:fillColor="#7C8CFF"
+        android:pathData="M54,24c-16.57,0 -30,13.43 -30,30s13.43,30 30,30c13.38,0 24.71,-8.76 28.6,-20.84c-3.82,6.92 -11.2,11.6 -19.68,11.6c-12.43,0 -22.5,-10.07 -22.5,-22.5s10.07,-22.5 22.5,-22.5c8.48,0 15.86,4.68 19.68,11.6C78.71,32.76 67.38,24 54,24z" />
+    <!-- Centered keyhole inside the shadow -->
+    <path
+        android:fillColor="#E5ECFF"
+        android:pathData="M54,43a6,6 0 1,0 0,12a6,6 0 1,0 0,-12z" />
+    <path
+        android:fillColor="#E5ECFF"
+        android:pathData="M51,53h6l1.5,12h-9z" />
+</vector>
