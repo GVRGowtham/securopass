@@ -23,6 +23,18 @@ android {
         }
     }
 
+    signingConfigs {
+        val keystorePath = System.getenv("UMBRAPASS_KEYSTORE_PATH")
+        if (!keystorePath.isNullOrBlank() && file(keystorePath).exists()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("UMBRAPASS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("UMBRAPASS_KEY_ALIAS")
+                keyPassword = System.getenv("UMBRAPASS_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -31,6 +43,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfigs.findByName("release")?.let {
+                signingConfig = it
+            }
         }
     }
 
