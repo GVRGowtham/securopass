@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -34,3 +37,22 @@ jobs:
         with:
           name: umbrapass-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish temp sideload APK to dev-latest pre-release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk umbrapass-debug.apk
+          SHA1=$(keytool -printcert -jarfile umbrapass-debug.apk | grep -m1 'SHA1:' | awk '{print $2}')
+          echo "APK SHA-1: $SHA1"
+          NOTES="Temporary sideload APK from commit ${GITHUB_SHA::7} (SHA-1: \`${SHA1}\`)."
+          if gh release view dev-latest >/dev/null 2>&1; then
+            gh release upload dev-latest umbrapass-debug.apk --clobber
+            gh release edit dev-latest --prerelease --title "UmbraPass Dev Preview (Temp Sideload)" --notes "$NOTES"
+          else
+            gh release create dev-latest umbrapass-debug.apk \
+              --prerelease \
+              --title "UmbraPass Dev Preview (Temp Sideload)" \
+              --notes "$NOTES"
+          fi
