@@ -8,21 +8,21 @@
 -keepclasseswithmembers class kotlinx.serialization.json.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep,includedescriptorclasses class io.github.gvrgowtham.umbrapass.**$$serializer { *; }
--keepclassmembers class io.github.gvrgowtham.umbrapass.** {
+-keep,includedescriptorclasses class io.github.gvrgowtham.securopass.**$$serializer { *; }
+-keepclassmembers class io.github.gvrgowtham.securopass.** {
     *** Companion;
 }
--keepclasseswithmembers class io.github.gvrgowtham.umbrapass.** {
+-keepclasseswithmembers class io.github.gvrgowtham.securopass.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 
 # Keep serializable data classes intact for JSON serialization
--keep class io.github.gvrgowtham.umbrapass.data.model.** { *; }
--keep class io.github.gvrgowtham.umbrapass.data.sync.DriveFileListResponse { *; }
--keep class io.github.gvrgowtham.umbrapass.data.sync.DriveFileItem { *; }
+-keep class io.github.gvrgowtham.securopass.data.model.** { *; }
+-keep class io.github.gvrgowtham.securopass.data.sync.DriveFileListResponse { *; }
+-keep class io.github.gvrgowtham.securopass.data.sync.DriveFileItem { *; }
 
 # Keep WorkManager worker constructor
--keep class io.github.gvrgowtham.umbrapass.data.sync.VaultSyncWorker {
+-keep class io.github.gvrgowtham.securopass.data.sync.VaultSyncWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 

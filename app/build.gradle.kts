@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "io.github.gvrgowtham.umbrapass"
+    namespace = "io.github.gvrgowtham.securopass"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "io.github.gvrgowtham.umbrapass"
+        applicationId = "io.github.gvrgowtham.securopass"
         minSdk = 28
         targetSdk = 35
         versionCode = 1

@@ -4,15 +4,19 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Glowing eclipse crescent ring (Umbra) -->
+    <!-- Security shield emblem (SecuroPass) -->
     <path
         android:fillColor="#7C8CFF"
-        android:pathData="M54,24c-16.57,0 -30,13.43 -30,30s13.43,30 30,30c13.38,0 24.71,-8.76 28.6,-20.84c-3.82,6.92 -11.2,11.6 -19.68,11.6c-12.43,0 -22.5,-10.07 -22.5,-22.5s10.07,-22.5 22.5,-22.5c8.48,0 15.86,4.68 19.68,11.6C78.71,32.76 67.38,24 54,24z" />
-    <!-- Centered keyhole inside the shadow -->
+        android:pathData="M54,22 L78,31 V52 C78,68 67.5,81 54,86 C40.5,81 30,68 30,52 V31 Z" />
+    <!-- Inner shield inset -->
+    <path
+        android:fillColor="#161D33"
+        android:pathData="M54,28 L72,34.8 V52 C72,64.8 63.8,75.4 54,79.6 C44.2,75.4 36,64.8 36,52 V34.8 Z" />
+    <!-- Keyhole -->
     <path
         android:fillColor="#E5ECFF"
         android:pathData="M54,43a6,6 0 1,0 0,12a6,6 0 1,0 0,-12z" />
     <path
         android:fillColor="#E5ECFF"
-        android:pathData="M51,53h6l1.5,12h-9z" />
+        android:pathData="M51,53h6l1.6,13h-9.2z" />
 </vector>

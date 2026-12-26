@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <!--
-        UmbraPass handles cloud backup explicitly via:
+        SecuroPass handles cloud backup explicitly via:
         1. Android Block Store (E2EE 256-bit DEK protected by device screen lock)
         2. Google Drive appDataFolder (opaque AES-256-GCM encrypted vault blob)
         Standard Auto Backup is disabled to avoid copying hardware-bound Keystore ciphertexts.

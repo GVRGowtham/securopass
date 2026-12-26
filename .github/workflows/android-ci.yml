@@ -35,8 +35,8 @@ jobs:
           UMBRAPASS_KEYSTORE_B64: ${{ secrets.UMBRAPASS_KEYSTORE_B64 }}
         run: |
           if [ -n "$UMBRAPASS_KEYSTORE_B64" ]; then
-            echo "$UMBRAPASS_KEYSTORE_B64" | base64 -d > "${RUNNER_TEMP}/umbrapass-release.jks"
-            echo "UMBRAPASS_KEYSTORE_PATH=${RUNNER_TEMP}/umbrapass-release.jks" >> "$GITHUB_ENV"
+            echo "$UMBRAPASS_KEYSTORE_B64" | base64 -d > "${RUNNER_TEMP}/securopass-release.jks"
+            echo "UMBRAPASS_KEYSTORE_PATH=${RUNNER_TEMP}/securopass-release.jks" >> "$GITHUB_ENV"
           fi
 
       - name: Build Signed Release APK
@@ -55,7 +55,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
-          name: umbrapass-release-apk
+          name: securopass-release-apk
           path: app/build/outputs/apk/release/app-release.apk
 
       - name: Publish signed sideload APK to dev-latest pre-release
@@ -63,16 +63,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk umbrapass-release.apk
-          SHA1=$("${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --print-certs umbrapass-release.apk | grep -m1 'SHA-1 digest:' | awk '{print $NF}' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          cp app/build/outputs/apk/release/app-release.apk securopass-release.apk
+          SHA1=$("${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --print-certs securopass-release.apk | grep -m1 'SHA-1 digest:' | awk '{print $NF}' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
           echo "Signed APK SHA-1: $SHA1"
           NOTES="Consistently signed sideload APK from commit ${GITHUB_SHA::7} (SHA-1: \`${SHA1}\`)."
           if gh release view dev-latest >/dev/null 2>&1; then
-            gh release upload dev-latest umbrapass-release.apk --clobber
-            gh release edit dev-latest --prerelease --title "UmbraPass Preview (Signed Sideload)" --notes "$NOTES"
+            gh release upload dev-latest securopass-release.apk --clobber
+            gh release edit dev-latest --prerelease --title "SecuroPass Preview (Signed Sideload)" --notes "$NOTES"
           else
-            gh release create dev-latest umbrapass-release.apk \
+            gh release create dev-latest securopass-release.apk \
               --prerelease \
-              --title "UmbraPass Preview (Signed Sideload)" \
+              --title "SecuroPass Preview (Signed Sideload)" \
               --notes "$NOTES"
           fi

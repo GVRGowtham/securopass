@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "UmbraPass"
+rootProject.name = "SecuroPass"
 include(":app")
