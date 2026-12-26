@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecuroPass — Offline-First Android Password Manager</title>
+  <meta name="description" content="SecuroPass is a free, open-source (GPL-3.0), offline-first Android password manager with fingerprint protection and opaque AES-256-GCM backups to your own Google Drive appDataFolder." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="brand" href="./">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 108 108" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M54 14 L84 25 V52 C84 72 71 88 54 94 C37 88 24 72 24 52 V25 Z" fill="#7C8CFF"/>
+            <path d="M54 22 L76 30.5 V52 C76 67.5 66 80 54 85.2 C42 80 32 67.5 32 52 V30.5 Z" fill="#161D33"/>
+            <circle cx="54" cy="48" r="7.5" fill="#E5ECFF"/>
+            <path d="M50 53 H58 L60 70 H48 Z" fill="#E5ECFF"/>
+          </svg>
+        </span>
+        <span>SecuroPass</span>
+      </a>
+      <nav>
+        <a class="active" href="./">Home</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="badge">Open Source (GPL-3.0) · Offline-First · Zero Proprietary Servers</div>
+        <h1>Your passwords stay on your phone—and in your own Drive.</h1>
+        <p class="lead">
+          SecuroPass is an offline-first, fingerprint-protected password manager for Android.
+          Every saved password is encrypted locally with AES-256-GCM and backed up as an unreadable,
+          unformatted binary blob inside your own Google Drive hidden <code>appDataFolder</code>.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/GVRGowtham/securopass/releases/download/dev-latest/securopass-release.apk">
+            Download Android APK
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener">
+            View Source on GitHub
+          </a>
+          <a class="btn btn-secondary" href="./privacy.html">
+            Privacy Policy
+          </a>
+        </div>
+      </section>
+
+      <section class="grid" aria-label="Key Features">
+        <article class="card">
+          <h3>Fingerprint-Protected Access</h3>
+          <p>
+            Browse your account list immediately; tapping any password triggers hardware-backed Android
+            Keystore biometric verification, unlocking a configurable 5-minute session for smooth multi-login workflows.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>Opaque Google Drive Backup</h3>
+          <p>
+            Every save queues an automatic upload of a 4 KiB-padded AES-256-GCM binary blob to your own
+            Google Drive hidden <code>appDataFolder</code>. Zero SecuroPass servers ever touch your data.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>No Master Password to Memorize</h3>
+          <p>
+            Your random 256-bit vault key is backed up end-to-end encrypted via Android Block Store under
+            your device screen lock—plus an optional Emergency Transfer Key QR fallback in Settings.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>Native Android Autofill</h3>
+          <p>
+            Built-in <code>AutofillService</code> matches native apps and mobile browsers with Android 11+
+            inline keyboard suggestions, biometric unlock, and save-on-submit.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>Hardened On-Device Privacy</h3>
+          <p>
+            Screenshots and Recents previews are blocked via <code>FLAG_SECURE</code>, copied passwords are
+            marked sensitive and auto-cleared after 30 seconds, and the vault locks immediately on screen off.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>100% Free &amp; Auditable</h3>
+          <p>
+            Zero ads, zero analytics, zero subscriptions. Every line of encryption and sync logic is open
+            under the GNU GPL-3.0 license on GitHub.
+          </p>
+        </article>
+      </section>
+
+      <div class="callout">
+        <strong>Privacy Commitment:</strong> SecuroPass requests only the narrow, non-sensitive
+        <code>https://www.googleapis.com/auth/drive.appdata</code> scope when you opt into Google Drive backup.
+        It can never see, list, or modify any other file in your Google Drive. Read our full
+        <a href="./privacy.html">Privacy Policy</a>.
+      </div>
+    </main>
+
+    <footer>
+      <span>SecuroPass · Open Source (GPL-3.0) · Developed by Gowtham Venkat</span>
+      <span>
+        <a href="./privacy.html">Privacy Policy</a> ·
+        <a href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener">GitHub</a> ·
+        <a href="mailto:gowthamvenkat2605@gmail.com">Contact</a>
+      </span>
+    </footer>
+  </div>
+</body>
+</html>
