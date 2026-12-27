@@ -16,6 +16,10 @@ import io.github.gvrgowtham.securopass.data.sync.DriveAppDataClient
 import io.github.gvrgowtham.securopass.data.sync.VaultBackupStorage
 import io.github.gvrgowtham.securopass.data.sync.VaultMerger
 import io.github.gvrgowtham.securopass.data.sync.VaultSyncWorker
+import io.github.gvrgowtham.securopass.data.transfer.CsvCredentialRow
+import io.github.gvrgowtham.securopass.data.transfer.CsvDuplicateStrategy
+import io.github.gvrgowtham.securopass.data.transfer.CsvImportSummary
+import io.github.gvrgowtham.securopass.data.transfer.PasswordCsvCodec
 import io.github.gvrgowtham.securopass.security.OpaqueVaultCodec
 import io.github.gvrgowtham.securopass.security.VaultCrypto
 import kotlinx.coroutines.Dispatchers
@@ -122,6 +126,115 @@ class VaultRepository(
                 stageOpaqueBackupAndEnqueueSync(dek)
             }
         }
+
+    /**
+     * Batch-imports parsed CSV credentials using [strategy] (SKIP or OVERWRITE) when a matching
+     * (site/app + login ID) entry already exists, then triggers a single encrypted Drive backup.
+     */
+    suspend fun importCsvEntries(
+        rows: List<CsvCredentialRow>,
+        strategy: CsvDuplicateStrategy,
+        dek: ByteArray
+    ): CsvImportSummary = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val existingEntities = dao.getActiveEntries()
+        val existingByKey = LinkedHashMap<String, VaultEntryEntity>(existingEntities.size)
+        val preexistingIds = HashSet<String>(existingEntities.size)
+
+        for (entity in existingEntities) {
+            preexistingIds += entity.id
+            val decrypted = runCatching { decryptEntity(entity, dek) }.getOrNull() ?: continue
+            val key = PasswordCsvCodec.duplicateKey(
+                title = decrypted.title,
+                websiteDomain = decrypted.websiteDomain,
+                appPackageName = decrypted.appPackageName,
+                username = decrypted.username
+            )
+            existingByKey.putIfAbsent(key, entity)
+        }
+
+        val pendingUpserts = LinkedHashMap<String, VaultEntryEntity>()
+        val overwrittenExistingIds = HashSet<String>()
+        var added = 0
+        var skipped = 0
+
+        for (row in rows) {
+            val key = PasswordCsvCodec.duplicateKey(
+                title = row.title,
+                websiteDomain = row.websiteDomain,
+                appPackageName = row.appPackageName,
+                username = row.username
+            )
+            val existing = existingByKey[key]
+            if (existing != null && strategy == CsvDuplicateStrategy.SKIP) {
+                skipped++
+                continue
+            }
+
+            val entryId = existing?.id ?: UUID.randomUUID().toString()
+            val payload = VaultSecretPayload(
+                username = row.username.trim(),
+                password = row.password,
+                url = row.url.trim(),
+                notes = row.notes.trim(),
+                loginIdType = if (row.username.isBlank()) "" else row.loginIdType.name
+            )
+            val payloadBytes = json.encodeToString(payload).toByteArray(Charsets.UTF_8)
+            val encryptedPayload = try {
+                VaultCrypto.encrypt(
+                    plaintext = payloadBytes,
+                    dek = dek,
+                    associatedData = entryId.toByteArray(Charsets.UTF_8)
+                )
+            } finally {
+                VaultCrypto.wipe(payloadBytes)
+            }
+
+            val entity = VaultEntryEntity(
+                id = entryId,
+                title = row.title.trim(),
+                category = row.category.name,
+                websiteDomain = normalizeDomain(row.websiteDomain),
+                appPackageName = row.appPackageName.trim(),
+                encryptedPayload = encryptedPayload,
+                isFavorite = existing?.isFavorite ?: false,
+                createdAtEpochMs = existing?.createdAtEpochMs ?: now,
+                updatedAtEpochMs = now,
+                deletedAtEpochMs = null
+            )
+
+            if (existing == null) {
+                added++
+            } else if (existing.id in preexistingIds) {
+                overwrittenExistingIds += existing.id
+            }
+
+            existingByKey[key] = entity
+            pendingUpserts[entryId] = entity
+        }
+
+        if (pendingUpserts.isNotEmpty()) {
+            dao.upsertAll(pendingUpserts.values.toList())
+            stageOpaqueBackupAndEnqueueSync(dek)
+        }
+
+        CsvImportSummary(
+            added = added,
+            overwritten = overwrittenExistingIds.size,
+            skippedDuplicates = skipped
+        )
+    }
+
+    /**
+     * Decrypts all active vault entries transiently in memory and serializes them into a
+     * Google/Chrome-compatible RFC-4180 CSV string.
+     */
+    suspend fun exportAllToCsv(dek: ByteArray): Pair<String, Int> = withContext(Dispatchers.IO) {
+        val decrypted = dao.getActiveEntries().mapNotNull { entity ->
+            runCatching { decryptEntity(entity, dek) }.getOrNull()
+        }
+        PasswordCsvCodec.exportToCsv(decrypted) to decrypted.size
+    }
 
     /**
      * Rebuilds the opaque padded AES-256-GCM vault archive from all local records (including

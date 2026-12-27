@@ -3,6 +3,7 @@ package io.github.gvrgowtham.securopass.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,22 +29,28 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPasteOff
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -65,6 +72,9 @@ import androidx.compose.ui.unit.dp
 import io.github.gvrgowtham.securopass.data.local.DriveSyncState
 import io.github.gvrgowtham.securopass.data.local.UserSettings
 import io.github.gvrgowtham.securopass.data.sync.E2eeKeyBackupStatus
+import io.github.gvrgowtham.securopass.data.transfer.CsvDuplicateStrategy
+import io.github.gvrgowtham.securopass.data.transfer.CsvImportSummary
+import io.github.gvrgowtham.securopass.data.transfer.CsvParseResult
 import io.github.gvrgowtham.securopass.security.QrBitmapGenerator
 import io.github.gvrgowtham.securopass.security.UnlockSessionManager
 import io.github.gvrgowtham.securopass.security.UnlockSessionState
@@ -80,12 +90,27 @@ import io.github.gvrgowtham.securopass.ui.theme.SecuroEmerald
 import java.text.DateFormat
 import java.util.Date
 
+data class PendingCsvImportUi(
+    val uri: Uri,
+    val fileName: String,
+    val parsed: CsvParseResult
+)
+
+data class CompletedCsvImportUi(
+    val uri: Uri,
+    val fileName: String,
+    val summary: CsvImportSummary,
+    val csvDeleted: Boolean = false
+)
+
 private enum class SettingsSheet {
     DRIVE_ACTIONS,
     CLOUD_KEY_INFO,
     TRANSFER_QR_ACTIONS,
     TIMEOUT_PICKER,
     CLIPBOARD_PICKER,
+    IMPORT_CSV,
+    EXPORT_CSV,
     HOW_IT_WORKS
 }
 
@@ -96,7 +121,10 @@ fun SettingsScreen(
     sessionState: UnlockSessionState,
     e2eeStatus: E2eeKeyBackupStatus,
     isAutofillEnabled: Boolean,
+    vaultEntryCount: Int,
     transferKeyPayload: String?,
+    pendingCsvImport: PendingCsvImportUi?,
+    completedCsvImport: CompletedCsvImportUi?,
     onConnectDrive: () -> Unit,
     onDisconnectDrive: () -> Unit,
     onBackupNow: () -> Unit,
@@ -105,6 +133,11 @@ fun SettingsScreen(
     onDismissTransferKeyQr: () -> Unit,
     onImportTransferKeyPayload: (String) -> Unit,
     onCopyTransferKey: (String) -> Unit,
+    onPickCsvFile: () -> Unit,
+    onConfirmCsvImport: (PendingCsvImportUi, CsvDuplicateStrategy) -> Unit,
+    onDeleteImportedCsv: (Uri) -> Unit,
+    onResetCsvImportState: () -> Unit,
+    onExportCsv: () -> Unit,
     onSelectUnlockTimeout: (Long) -> Unit,
     onSelectClipboardClear: (Int) -> Unit,
     onLockNow: () -> Unit,
@@ -114,6 +147,9 @@ fun SettingsScreen(
     val ext = LocalSecuroColors.current
     var activeSheet by remember { mutableStateOf<SettingsSheet?>(null) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var duplicateStrategy by remember(pendingCsvImport?.uri) {
+        mutableStateOf(CsvDuplicateStrategy.SKIP)
+    }
 
     // Transfer Key QR Display Dialog (biometric-gated)
     if (transferKeyPayload != null) {
@@ -175,7 +211,12 @@ fun SettingsScreen(
     activeSheet?.let { sheet ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
-            onDismissRequest = { activeSheet = null },
+            onDismissRequest = {
+                if (sheet == SettingsSheet.IMPORT_CSV) {
+                    onResetCsvImportState()
+                }
+                activeSheet = null
+            },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.background,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
@@ -183,6 +224,7 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .navigationBarsPadding()
                     .padding(bottom = 24.dp),
@@ -359,6 +401,301 @@ fun SettingsScreen(
                         }
                     }
 
+                    SettingsSheet.IMPORT_CSV -> {
+                        when {
+                            completedCsvImport != null -> {
+                                val done = completedCsvImport
+                                val summary = done.summary
+                                Text("Import complete", style = MaterialTheme.typography.titleLarge)
+
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = ext.emeraldSoft,
+                                    border = BorderStroke(1.dp, ext.emeraldText.copy(alpha = 0.22f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        val parts = buildList {
+                                            if (summary.added > 0) add("${summary.added} added")
+                                            if (summary.overwritten > 0) add("${summary.overwritten} overwritten")
+                                            if (summary.skippedDuplicates > 0) add("${summary.skippedDuplicates} skipped")
+                                        }.ifEmpty { listOf("No new passwords imported") }
+                                        Text(
+                                            text = parts.joinToString(" · "),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = ext.emeraldText
+                                        )
+                                        Text(
+                                            text = if (settings.driveConnected) {
+                                                "Encrypted locally and queued for Google Drive backup."
+                                            } else {
+                                                "Encrypted and saved locally on your device."
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = ext.emeraldText.copy(alpha = 0.85f)
+                                        )
+                                    }
+                                }
+
+                                if (!done.csvDeleted) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = ext.amberSoft,
+                                        border = BorderStroke(1.dp, ext.amberText.copy(alpha = 0.24f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.WarningAmber,
+                                                contentDescription = null,
+                                                tint = ext.amberText,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(
+                                                    text = "Delete your plaintext CSV",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = ext.amberText
+                                                )
+                                                Text(
+                                                    text = "\"${done.fileName}\" stores your passwords in plain text. Delete it now so no other app can read it.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = ext.amberText.copy(alpha = 0.9f)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { onDeleteImportedCsv(done.uri) },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.error,
+                                            contentColor = MaterialTheme.colorScheme.onError
+                                        ),
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Delete CSV file now")
+                                    }
+                                } else {
+                                    Text(
+                                        text = "Plaintext CSV deleted from your device.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ext.emeraldText,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        onResetCsvImportState()
+                                        activeSheet = null
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                                ) {
+                                    Text("Done")
+                                }
+                            }
+
+                            pendingCsvImport != null -> {
+                                val pending = pendingCsvImport
+                                val count = pending.parsed.entries.size
+                                Text("Review CSV import", style = MaterialTheme.typography.titleLarge)
+
+                                InsetGroupCard {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                text = "$count ${if (count == 1) "password" else "passwords"} found",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            StatusPill(
+                                                text = pending.parsed.source.label,
+                                                backgroundColor = ext.emeraldSoft,
+                                                contentColor = ext.emeraldText
+                                            )
+                                        }
+                                        Text(
+                                            text = buildString {
+                                                append("File: ${pending.fileName}")
+                                                if (pending.parsed.skippedInvalidRows > 0) {
+                                                    append(" · ${pending.parsed.skippedInvalidRows} blank/non-login rows ignored")
+                                                }
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        val sampleTitles = pending.parsed.entries
+                                            .take(4)
+                                            .map { it.title }
+                                            .joinToString(", ")
+                                        if (sampleTitles.isNotBlank()) {
+                                            val suffix = if (count > 4) " + ${count - 4} more" else ""
+                                            Text(
+                                                text = "Includes: $sampleTitles$suffix",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = "If a password already exists",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                InsetGroupCard {
+                                    DuplicateStrategyRow(
+                                        title = "Skip duplicates",
+                                        subtitle = "Keep your existing SecuroPass entry",
+                                        selected = duplicateStrategy == CsvDuplicateStrategy.SKIP,
+                                        onClick = { duplicateStrategy = CsvDuplicateStrategy.SKIP }
+                                    )
+                                    InsetDivider()
+                                    DuplicateStrategyRow(
+                                        title = "Overwrite duplicates",
+                                        subtitle = "Replace existing matching site/app + login",
+                                        selected = duplicateStrategy == CsvDuplicateStrategy.OVERWRITE,
+                                        onClick = { duplicateStrategy = CsvDuplicateStrategy.OVERWRITE }
+                                    )
+                                }
+
+                                Button(
+                                    onClick = { onConfirmCsvImport(pending, duplicateStrategy) },
+                                    enabled = count > 0,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Import $count ${if (count == 1) "password" else "passwords"}")
+                                }
+                                TextButton(
+                                    onClick = {
+                                        onResetCsvImportState()
+                                        onPickCsvFile()
+                                    },
+                                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                                ) {
+                                    Text("Choose a different file")
+                                }
+                            }
+
+                            else -> {
+                                Text("Import passwords (CSV)", style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    text = "Move passwords from Google Password Manager, Chrome, Apple Passwords, or Bitwarden. Parsed 100% locally in memory.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                InsetGroupCard {
+                                    ExplainerRow(
+                                        "1. Export from Google / Chrome",
+                                        "Open Chrome → Settings → Google Password Manager → Settings → Export passwords."
+                                    )
+                                    InsetDivider()
+                                    ExplainerRow(
+                                        "2. Pick the saved .csv file",
+                                        "SecuroPass auto-detects Android app packages, domains, emails, and phone numbers."
+                                    )
+                                    InsetDivider()
+                                    ExplainerRow(
+                                        "3. Delete the CSV after import",
+                                        "You'll get a 1-tap option to delete the plaintext file right after importing."
+                                    )
+                                }
+                                Button(
+                                    onClick = onPickCsvFile,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Choose CSV file")
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsSheet.EXPORT_CSV -> {
+                        Text("Export passwords (CSV)", style = MaterialTheme.typography.titleLarge)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = ext.amberSoft,
+                            border = BorderStroke(1.dp, ext.amberText.copy(alpha = 0.24f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.WarningAmber,
+                                    contentDescription = null,
+                                    tint = ext.amberText,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = "Unencrypted plaintext file",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ext.amberText
+                                    )
+                                    Text(
+                                        text = "Anyone with access to the exported CSV can read your passwords. Import it into your next manager and delete the file immediately.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ext.amberText.copy(alpha = 0.9f)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = if (vaultEntryCount > 0) {
+                                "Exports $vaultEntryCount ${if (vaultEntryCount == 1) "password" else "passwords"} in standard Google / Chrome CSV format (name, url, username, password, note)."
+                            } else {
+                                "Your vault doesn't have any passwords to export yet."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = {
+                                activeSheet = null
+                                onExportCsv()
+                            },
+                            enabled = vaultEntryCount > 0,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Verify fingerprint & export")
+                        }
+                    }
+
                     SettingsSheet.HOW_IT_WORKS -> {
                         Text("How SecuroPass protects you", style = MaterialTheme.typography.titleLarge)
                         InsetGroupCard {
@@ -526,6 +863,27 @@ fun SettingsScreen(
             )
         }
 
+        // IMPORT & EXPORT
+        SectionLabel("Import & Export")
+        InsetGroupCard(modifier = Modifier.padding(horizontal = 16.dp)) {
+            SettingsRow(
+                icon = Icons.Outlined.FileDownload,
+                title = "Import passwords (CSV)",
+                subtitle = "From Google, Chrome, Apple, or Bitwarden",
+                onClick = {
+                    onResetCsvImportState()
+                    activeSheet = SettingsSheet.IMPORT_CSV
+                }
+            )
+            InsetDivider(startIndent = 56.dp)
+            SettingsRow(
+                icon = Icons.Outlined.FileUpload,
+                title = "Export passwords (CSV)",
+                subtitle = "Save a standard unencrypted CSV copy",
+                onClick = { activeSheet = SettingsSheet.EXPORT_CSV }
+            )
+        }
+
         // ABOUT
         SectionLabel("About")
         InsetGroupCard(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -628,6 +986,47 @@ private fun PickerRow(
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
         )
         if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Selected",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DuplicateStrategyRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (selected) {
+            Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = "Selected",

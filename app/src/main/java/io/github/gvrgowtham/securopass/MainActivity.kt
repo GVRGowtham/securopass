@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
@@ -50,16 +52,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.gvrgowtham.securopass.autofill.SecuroAutofillService
 import io.github.gvrgowtham.securopass.data.sync.DriveAuthResult
+import io.github.gvrgowtham.securopass.data.transfer.PasswordCsvCodec
 import io.github.gvrgowtham.securopass.security.TransferKeyQrCodec
 import io.github.gvrgowtham.securopass.security.VaultCrypto
 import io.github.gvrgowtham.securopass.ui.EditorPrefill
 import io.github.gvrgowtham.securopass.ui.SecuroViewModel
+import io.github.gvrgowtham.securopass.ui.screens.CompletedCsvImportUi
 import io.github.gvrgowtham.securopass.ui.screens.EntryDetailSheet
 import io.github.gvrgowtham.securopass.ui.screens.EntryEditorScreen
+import io.github.gvrgowtham.securopass.ui.screens.PendingCsvImportUi
 import io.github.gvrgowtham.securopass.ui.screens.SettingsScreen
 import io.github.gvrgowtham.securopass.ui.screens.VaultListScreen
 import io.github.gvrgowtham.securopass.ui.theme.SecuroPassTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private enum class MainTab { PASSWORDS, SETTINGS }
 private enum class PendingDriveAction { CONNECT, BACKUP, RESTORE }
@@ -87,6 +97,7 @@ class MainActivity : FragmentActivity() {
                 val lifecycleOwner = LocalLifecycleOwner.current
 
                 val listUiState by vm.listUiState.collectAsStateWithLifecycle()
+                val totalEntryCount by vm.totalEntryCount.collectAsStateWithLifecycle()
                 val settings by vm.settings.collectAsStateWithLifecycle()
                 val sessionState by vm.sessionState.collectAsStateWithLifecycle()
                 val activeEntry by vm.activeDecryptedEntry.collectAsStateWithLifecycle()
@@ -97,6 +108,8 @@ class MainActivity : FragmentActivity() {
                 var showEditor by remember { mutableStateOf(false) }
                 var editingExisting by remember { mutableStateOf(false) }
                 var pendingDriveAction by remember { mutableStateOf<PendingDriveAction?>(null) }
+                var pendingCsvImport by remember { mutableStateOf<PendingCsvImportUi?>(null) }
+                var completedCsvImport by remember { mutableStateOf<CompletedCsvImportUi?>(null) }
 
                 val autofillManager = remember { getSystemService(AutofillManager::class.java) }
                 var isAutofillEnabled by remember {
@@ -147,6 +160,69 @@ class MainActivity : FragmentActivity() {
                     } else {
                         vm.emitMessage("Google Drive authorization canceled")
                     }
+                }
+
+                val csvImportLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    if (uri == null) return@rememberLauncherForActivityResult
+                    scope.launch {
+                        runCatching {
+                            val fileName = resolveDisplayName(uri) ?: "passwords.csv"
+                            val rawCsv = withContext(Dispatchers.IO) {
+                                readBoundedText(uri, maxBytes = 10 * 1024 * 1024)
+                            }
+                            val parsed = withContext(Dispatchers.Default) {
+                                PasswordCsvCodec.parseCsv(rawCsv)
+                            }
+                            if (parsed.entries.isEmpty()) {
+                                error("No valid password rows found in \"$fileName\".")
+                            }
+                            completedCsvImport = null
+                            pendingCsvImport = PendingCsvImportUi(
+                                uri = uri,
+                                fileName = fileName,
+                                parsed = parsed
+                            )
+                        }.onFailure { err ->
+                            vm.emitMessage(err.localizedMessage ?: "Could not read CSV file")
+                        }
+                    }
+                }
+
+                val csvExportLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("text/csv")
+                ) { uri ->
+                    if (uri == null) return@rememberLauncherForActivityResult
+                    container.keyCoordinator.requireUnlockedDek(
+                        activity = this@MainActivity,
+                        scope = scope,
+                        title = "Export passwords to CSV",
+                        subtitle = "Verify fingerprint to export unencrypted CSV",
+                        startSession = false,
+                        onUnlocked = { dek ->
+                            val result = vm.exportVaultToCsv(dek)
+                            result.onSuccess { (csvContent, count) ->
+                                runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        contentResolver.openOutputStream(uri)?.use { out ->
+                                            out.write(csvContent.toByteArray(Charsets.UTF_8))
+                                        } ?: error("Unable to open destination file")
+                                    }
+                                    vm.emitMessage("Exported $count passwords to CSV — delete the file after moving")
+                                }.onFailure { err ->
+                                    runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+                                    vm.emitMessage("Export write failed: ${err.localizedMessage ?: "unknown error"}")
+                                }
+                            }.onFailure {
+                                runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+                            }
+                        },
+                        onError = { err ->
+                            runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+                            vm.emitMessage(err)
+                        }
+                    )
                 }
 
                 fun launchDriveFlow(action: PendingDriveAction) {
@@ -335,7 +411,10 @@ class MainActivity : FragmentActivity() {
                                     sessionState = sessionState,
                                     e2eeStatus = e2eeStatus,
                                     isAutofillEnabled = isAutofillEnabled,
+                                    vaultEntryCount = totalEntryCount,
                                     transferKeyPayload = transferKeyPayload,
+                                    pendingCsvImport = pendingCsvImport,
+                                    completedCsvImport = completedCsvImport,
                                     onConnectDrive = { launchDriveFlow(PendingDriveAction.CONNECT) },
                                     onDisconnectDrive = vm::disconnectDrive,
                                     onBackupNow = { launchDriveFlow(PendingDriveAction.BACKUP) },
@@ -376,6 +455,58 @@ class MainActivity : FragmentActivity() {
                                         )
                                     },
                                     onCopyTransferKey = { uri -> vm.copySecret("Transfer Key", uri) },
+                                    onPickCsvFile = {
+                                        csvImportLauncher.launch(
+                                            arrayOf(
+                                                "text/csv",
+                                                "text/comma-separated-values",
+                                                "application/csv",
+                                                "text/plain",
+                                                "*/*"
+                                            )
+                                        )
+                                    },
+                                    onConfirmCsvImport = { pending, strategy ->
+                                        container.keyCoordinator.requireUnlockedDek(
+                                            activity = this@MainActivity,
+                                            scope = scope,
+                                            title = "Import ${pending.parsed.entries.size} passwords",
+                                            subtitle = "Verify fingerprint to encrypt and save imported passwords",
+                                            startSession = false,
+                                            onUnlocked = { dek ->
+                                                vm.importCsvEntries(pending.parsed.entries, strategy, dek)
+                                                    .onSuccess { summary ->
+                                                        pendingCsvImport = null
+                                                        completedCsvImport = CompletedCsvImportUi(
+                                                            uri = pending.uri,
+                                                            fileName = pending.fileName,
+                                                            summary = summary,
+                                                            csvDeleted = false
+                                                        )
+                                                    }
+                                            },
+                                            onError = { vm.emitMessage(it) }
+                                        )
+                                    },
+                                    onDeleteImportedCsv = { uri ->
+                                        val deleted = runCatching {
+                                            DocumentsContract.deleteDocument(contentResolver, uri)
+                                        }.getOrDefault(false)
+                                        if (deleted) {
+                                            completedCsvImport = completedCsvImport?.copy(csvDeleted = true)
+                                            vm.emitMessage("Plaintext CSV deleted")
+                                        } else {
+                                            vm.emitMessage("Please delete the CSV file manually from your Files / Downloads app")
+                                        }
+                                    },
+                                    onResetCsvImportState = {
+                                        pendingCsvImport = null
+                                        completedCsvImport = null
+                                    },
+                                    onExportCsv = {
+                                        val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                                        csvExportLauncher.launch("securopass-export-$dateStamp.csv")
+                                    },
                                     onSelectUnlockTimeout = vm::setUnlockTimeout,
                                     onSelectClipboardClear = vm::setClipboardClearSeconds,
                                     onLockNow = vm::lockNow
@@ -430,6 +561,32 @@ class MainActivity : FragmentActivity() {
                 appPackageName = intent.getStringExtra(SecuroAutofillService.EXTRA_PREFILL_PACKAGE).orEmpty()
             )
             intent.removeExtra(SecuroAutofillService.EXTRA_PREFILL_PASSWORD)
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri): String? = runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
+
+    private fun readBoundedText(uri: Uri, maxBytes: Int): String {
+        val stream = contentResolver.openInputStream(uri)
+            ?: throw IllegalStateException("Unable to open the selected file.")
+        return stream.use { input ->
+            val buffer = java.io.ByteArrayOutputStream()
+            val chunk = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val read = input.read(chunk)
+                if (read == -1) break
+                total += read
+                if (total > maxBytes) {
+                    throw IllegalArgumentException("Selected file is too large (max ${maxBytes / (1024 * 1024)} MB).")
+                }
+                buffer.write(chunk, 0, read)
+            }
+            buffer.toByteArray().toString(Charsets.UTF_8)
         }
     }
 }

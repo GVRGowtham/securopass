@@ -11,6 +11,9 @@ import io.github.gvrgowtham.securopass.data.model.VaultEntryDecrypted
 import io.github.gvrgowtham.securopass.data.model.VaultEntrySummary
 import io.github.gvrgowtham.securopass.data.sync.DriveAuthResult
 import io.github.gvrgowtham.securopass.data.sync.E2eeKeyBackupStatus
+import io.github.gvrgowtham.securopass.data.transfer.CsvCredentialRow
+import io.github.gvrgowtham.securopass.data.transfer.CsvDuplicateStrategy
+import io.github.gvrgowtham.securopass.data.transfer.CsvImportSummary
 import io.github.gvrgowtham.securopass.security.TransferKeyQrCodec
 import io.github.gvrgowtham.securopass.security.UnlockSessionState
 import io.github.gvrgowtham.securopass.security.VaultCrypto
@@ -21,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -63,6 +67,10 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
             selectedCategory = category
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VaultListUiState())
+
+    val totalEntryCount: StateFlow<Int> = container.vaultRepository.observeSummaries()
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     val settings: StateFlow<UserSettings> = container.preferences.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserSettings())
@@ -272,6 +280,22 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
             onSuccess = { count -> emitMessage("Restored & merged $count passwords from Drive") },
             onFailure = { emitMessage("Restore failed: ${it.localizedMessage ?: "unknown error"}") }
         )
+    }
+
+    suspend fun importCsvEntries(
+        rows: List<CsvCredentialRow>,
+        strategy: CsvDuplicateStrategy,
+        dek: ByteArray
+    ): Result<CsvImportSummary> = runCatching {
+        container.vaultRepository.importCsvEntries(rows, strategy, dek)
+    }.onFailure { err ->
+        emitMessage("Import failed: ${err.localizedMessage ?: "unknown error"}")
+    }
+
+    suspend fun exportVaultToCsv(dek: ByteArray): Result<Pair<String, Int>> = runCatching {
+        container.vaultRepository.exportAllToCsv(dek)
+    }.onFailure { err ->
+        emitMessage("Export failed: ${err.localizedMessage ?: "unknown error"}")
     }
 
     fun emitMessage(text: String) {
