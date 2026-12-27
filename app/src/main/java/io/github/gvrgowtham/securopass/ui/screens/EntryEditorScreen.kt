@@ -1,5 +1,6 @@
 package io.github.gvrgowtham.securopass.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -136,6 +137,8 @@ fun EntryEditorScreen(
 
     val canSave = title.isNotBlank() && password.isNotBlank()
     val ext = LocalSecuroColors.current
+
+    BackHandler(onBack = onBack)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,

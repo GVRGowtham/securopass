@@ -1,5 +1,6 @@
 package io.github.gvrgowtham.securopass.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -78,6 +79,10 @@ fun VaultHealthScreen(
 ) {
     val ext = LocalSecuroColors.current
     var activeFilter by remember { mutableStateOf<HealthIssueKind?>(null) }
+
+    BackHandler(enabled = activeFilter != null) {
+        activeFilter = null
+    }
 
     Column(
         modifier = modifier

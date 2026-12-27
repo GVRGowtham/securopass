@@ -1,5 +1,6 @@
 package io.github.gvrgowtham.securopass.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,6 +91,14 @@ fun VaultListScreen(
     val favorites = remember(uiState.entries) { uiState.entries.filter { it.isFavorite } }
     val regular = remember(uiState.entries) { uiState.entries.filterNot { it.isFavorite } }
     val hasAnyItems = uiState.entries.isNotEmpty() || uiState.searchQuery.isNotBlank() || uiState.selectedCategory != null
+
+    BackHandler(enabled = uiState.searchQuery.isNotEmpty() || uiState.selectedCategory != null) {
+        if (uiState.searchQuery.isNotEmpty()) {
+            onSearchChange("")
+        } else {
+            onSelectCategory(null)
+        }
+    }
 
     Column(
         modifier = modifier

@@ -9,6 +9,7 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -58,7 +59,9 @@ import io.github.gvrgowtham.securopass.data.transfer.PasswordCsvCodec
 import io.github.gvrgowtham.securopass.security.TransferKeyQrCodec
 import io.github.gvrgowtham.securopass.security.VaultCrypto
 import io.github.gvrgowtham.securopass.ui.EditorPrefill
+import io.github.gvrgowtham.securopass.ui.MainTab
 import io.github.gvrgowtham.securopass.ui.SecuroViewModel
+import io.github.gvrgowtham.securopass.ui.TabNavigationStack
 import io.github.gvrgowtham.securopass.ui.screens.CompletedCsvImportUi
 import io.github.gvrgowtham.securopass.ui.screens.EntryDetailSheet
 import io.github.gvrgowtham.securopass.ui.screens.EntryEditorScreen
@@ -74,7 +77,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class MainTab { PASSWORDS, HEALTH, SETTINGS }
 private enum class PendingDriveAction { CONNECT, BACKUP, RESTORE, REPLACE_CLOUD, DELETE_CLOUD }
 
 class MainActivity : FragmentActivity() {
@@ -109,12 +111,17 @@ class MainActivity : FragmentActivity() {
                 val transferKeyPayload by vm.transferKeyPayload.collectAsStateWithLifecycle()
                 val driveKeyMismatchPending by vm.driveKeyMismatchPending.collectAsStateWithLifecycle()
 
-                var selectedTab by remember { mutableStateOf(MainTab.PASSWORDS) }
+                var tabStack by remember { mutableStateOf(TabNavigationStack()) }
+                val selectedTab = tabStack.current
                 var showEditor by remember { mutableStateOf(false) }
                 var editingExisting by remember { mutableStateOf(false) }
                 var pendingDriveAction by remember { mutableStateOf<PendingDriveAction?>(null) }
                 var pendingCsvImport by remember { mutableStateOf<PendingCsvImportUi?>(null) }
                 var completedCsvImport by remember { mutableStateOf<CompletedCsvImportUi?>(null) }
+
+                BackHandler(enabled = !showEditor && tabStack.canPopBack) {
+                    tabStack = tabStack.popBack() ?: tabStack
+                }
 
                 val autofillManager = remember { getSystemService(AutofillManager::class.java) }
                 var isAutofillEnabled by remember {
@@ -344,7 +351,7 @@ class MainActivity : FragmentActivity() {
                             ) {
                                 NavigationBarItem(
                                     selected = selectedTab == MainTab.PASSWORDS,
-                                    onClick = { selectedTab = MainTab.PASSWORDS },
+                                    onClick = { tabStack = tabStack.navigateTo(MainTab.PASSWORDS) },
                                     icon = {
                                         Icon(
                                             imageVector = if (selectedTab == MainTab.PASSWORDS) Icons.Rounded.Key else Icons.Outlined.Key,
@@ -360,7 +367,7 @@ class MainActivity : FragmentActivity() {
                                 )
                                 NavigationBarItem(
                                     selected = selectedTab == MainTab.HEALTH,
-                                    onClick = { selectedTab = MainTab.HEALTH },
+                                    onClick = { tabStack = tabStack.navigateTo(MainTab.HEALTH) },
                                     icon = {
                                         Icon(
                                             imageVector = if (selectedTab == MainTab.HEALTH) Icons.Rounded.HealthAndSafety else Icons.Outlined.HealthAndSafety,
@@ -376,7 +383,7 @@ class MainActivity : FragmentActivity() {
                                 )
                                 NavigationBarItem(
                                     selected = selectedTab == MainTab.SETTINGS,
-                                    onClick = { selectedTab = MainTab.SETTINGS },
+                                    onClick = { tabStack = tabStack.navigateTo(MainTab.SETTINGS) },
                                     icon = {
                                         Icon(
                                             imageVector = if (selectedTab == MainTab.SETTINGS) Icons.Rounded.Tune else Icons.Outlined.Tune,
@@ -439,7 +446,7 @@ class MainActivity : FragmentActivity() {
                                         showEditor = true
                                     },
                                     onLockNow = vm::lockNow,
-                                    onOpenSettings = { selectedTab = MainTab.SETTINGS },
+                                    onOpenSettings = { tabStack = tabStack.navigateTo(MainTab.SETTINGS) },
                                     onEnableAutofill = ::openSystemAutofillSettings
                                 )
 
@@ -479,7 +486,7 @@ class MainActivity : FragmentActivity() {
                                         )
                                     },
                                     onAddClick = {
-                                        selectedTab = MainTab.PASSWORDS
+                                        tabStack = tabStack.navigateTo(MainTab.PASSWORDS)
                                         editingExisting = false
                                         pendingAutofillPrefill = null
                                         showEditor = true
