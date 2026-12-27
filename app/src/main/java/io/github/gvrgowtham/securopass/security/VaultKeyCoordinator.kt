@@ -44,14 +44,18 @@ class VaultKeyCoordinator(
      * Ensures an unlocked DEK is available for an operation.
      * - If the 5-minute session is already active, invokes [onUnlocked] immediately with NO prompt.
      * - Otherwise prompts biometric authentication (or initializes/restores DEK on first use).
+     * - When [startSession] is false (one-off Settings tasks like Drive backup or Transfer Key QR),
+     *   the DEK is used for this single operation and wiped immediately without starting a timed
+     *   unlock session.
      *
-     * Note: [onUnlocked] receives a defensive copy of the DEK and MUST wipe it after use.
+     * Note: [onUnlocked] receives a defensive copy of the DEK which is wiped once it returns.
      */
     fun requireUnlockedDek(
         activity: FragmentActivity,
         scope: CoroutineScope,
         title: String = "Unlock password",
         subtitle: String = "Verify your fingerprint to access credentials",
+        startSession: Boolean = true,
         onUnlocked: suspend (ByteArray) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -80,6 +84,7 @@ class VaultKeyCoordinator(
                     scope = scope,
                     dek = dekToSeal,
                     timeoutMs = settings.unlockTimeoutMs,
+                    startSession = startSession,
                     title = if (restoredDek != null) "Restore vault key" else "Protect your vault",
                     subtitle = if (restoredDek != null) {
                         "Your encryption key was recovered. Confirm fingerprint to finish setup."
@@ -97,6 +102,7 @@ class VaultKeyCoordinator(
                     wrappedBytes = wrappedBytes,
                     usesDeviceFallback = usesDeviceFallback,
                     timeoutMs = settings.unlockTimeoutMs,
+                    startSession = startSession,
                     title = title,
                     subtitle = subtitle,
                     onUnlocked = onUnlocked,
@@ -107,13 +113,14 @@ class VaultKeyCoordinator(
     }
 
     /**
-     * Guardrail #2: Imports a 256-bit DEK scanned from a Transfer Key QR code, seals it into
-     * this device's Keystore + Block Store, and starts an unlocked session.
+     * Guardrail #2: Imports a 256-bit DEK scanned from a Transfer Key QR code and seals it into
+     * this device's Keystore + Block Store without starting a timed unlock session.
      */
     fun importTransferKeyDek(
         activity: FragmentActivity,
         scope: CoroutineScope,
         importedDek: ByteArray,
+        startSession: Boolean = false,
         onImported: suspend (ByteArray) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -124,6 +131,7 @@ class VaultKeyCoordinator(
                 scope = scope,
                 dek = importedDek.copyOf(),
                 timeoutMs = timeoutMs,
+                startSession = startSession,
                 title = "Import transfer key",
                 subtitle = "Verify fingerprint to seal the imported vault key on this device",
                 onUnlocked = onImported,
@@ -137,6 +145,7 @@ class VaultKeyCoordinator(
         scope: CoroutineScope,
         dek: ByteArray,
         timeoutMs: Long,
+        startSession: Boolean,
         title: String,
         subtitle: String,
         onUnlocked: suspend (ByteArray) -> Unit,
@@ -164,15 +173,18 @@ class VaultKeyCoordinator(
                             return
                         }
                         scope.launch {
+                            var callbackCopy: ByteArray? = null
                             try {
                                 val wrapped = withContext(Dispatchers.Default) {
                                     keystoreManager.wrapDekWithAuthenticatedCipher(dek, authCipher)
                                 }
-                                persistSealedDek(dek, wrapped, usesDeviceFallback = false, timeoutMs)
-                                onUnlocked(dek.copyOf())
+                                persistSealedDek(dek, wrapped, usesDeviceFallback = false, timeoutMs, startSession)
+                                callbackCopy = dek.copyOf()
+                                onUnlocked(callbackCopy)
                             } catch (e: Exception) {
                                 onError("Failed to seal vault key: ${e.localizedMessage}")
                             } finally {
+                                VaultCrypto.wipe(callbackCopy)
                                 VaultCrypto.wipe(dek)
                             }
                         }
@@ -204,15 +216,18 @@ class VaultKeyCoordinator(
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         scope.launch {
+                            var callbackCopy: ByteArray? = null
                             try {
                                 val wrapped = withContext(Dispatchers.Default) {
                                     keystoreManager.wrapDekWithDeviceKey(dek)
                                 }
-                                persistSealedDek(dek, wrapped, usesDeviceFallback = true, timeoutMs)
-                                onUnlocked(dek.copyOf())
+                                persistSealedDek(dek, wrapped, usesDeviceFallback = true, timeoutMs, startSession)
+                                callbackCopy = dek.copyOf()
+                                onUnlocked(callbackCopy)
                             } catch (e: Exception) {
                                 onError("Failed to seal vault key: ${e.localizedMessage}")
                             } finally {
+                                VaultCrypto.wipe(callbackCopy)
                                 VaultCrypto.wipe(dek)
                             }
                         }
@@ -248,6 +263,7 @@ class VaultKeyCoordinator(
         wrappedBytes: ByteArray,
         usesDeviceFallback: Boolean,
         timeoutMs: Long,
+        startSession: Boolean,
         title: String,
         subtitle: String,
         onUnlocked: suspend (ByteArray) -> Unit,
@@ -268,6 +284,7 @@ class VaultKeyCoordinator(
                             scope = scope,
                             dek = recovered,
                             timeoutMs = timeoutMs,
+                            startSession = startSession,
                             title = "Re-seal vault key",
                             subtitle = "Biometric enrollment changed. Verify fingerprint to re-seal.",
                             onUnlocked = onUnlocked,
@@ -295,15 +312,20 @@ class VaultKeyCoordinator(
                         }
                         scope.launch {
                             var dek: ByteArray? = null
+                            var callbackCopy: ByteArray? = null
                             try {
                                 dek = withContext(Dispatchers.Default) {
                                     keystoreManager.unwrapDekWithAuthenticatedCipher(wrappedBytes, authCipher)
                                 }
-                                sessionManager.unlock(dek, timeoutMs)
-                                onUnlocked(dek.copyOf())
+                                if (startSession) {
+                                    sessionManager.unlock(dek, timeoutMs)
+                                }
+                                callbackCopy = dek.copyOf()
+                                onUnlocked(callbackCopy)
                             } catch (e: Exception) {
                                 onError("Failed to decrypt vault key: ${e.localizedMessage}")
                             } finally {
+                                VaultCrypto.wipe(callbackCopy)
                                 VaultCrypto.wipe(dek)
                             }
                         }
@@ -335,15 +357,20 @@ class VaultKeyCoordinator(
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         scope.launch {
                             var dek: ByteArray? = null
+                            var callbackCopy: ByteArray? = null
                             try {
                                 dek = withContext(Dispatchers.Default) {
                                     keystoreManager.unwrapDekWithDeviceKey(wrappedBytes)
                                 }
-                                sessionManager.unlock(dek, timeoutMs)
-                                onUnlocked(dek.copyOf())
+                                if (startSession) {
+                                    sessionManager.unlock(dek, timeoutMs)
+                                }
+                                callbackCopy = dek.copyOf()
+                                onUnlocked(callbackCopy)
                             } catch (e: Exception) {
                                 onError("Failed to unlock vault key: ${e.localizedMessage}")
                             } finally {
+                                VaultCrypto.wipe(callbackCopy)
                                 VaultCrypto.wipe(dek)
                             }
                         }
@@ -376,11 +403,14 @@ class VaultKeyCoordinator(
         dek: ByteArray,
         wrappedDek: ByteArray,
         usesDeviceFallback: Boolean,
-        timeoutMs: Long
+        timeoutMs: Long,
+        startSession: Boolean
     ) {
         val fingerprint = TransferKeyQrCodec.fingerprintHex(dek)
         preferences.saveWrappedDek(wrappedDek, usesDeviceFallback, fingerprint)
         blockStoreKeyBackup.saveDek(dek)
-        sessionManager.unlock(dek, timeoutMs)
+        if (startSession) {
+            sessionManager.unlock(dek, timeoutMs)
+        }
     }
 }

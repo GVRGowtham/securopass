@@ -120,6 +120,7 @@ class MainActivity : FragmentActivity() {
                         scope = scope,
                         title = "Verify fingerprint for Drive sync",
                         subtitle = "Required to encrypt or decrypt your Drive backup",
+                        startSession = false,
                         onUnlocked = { dek ->
                             when (action) {
                                 PendingDriveAction.CONNECT -> vm.onDriveAuthorized(accessToken, dek)
@@ -345,6 +346,7 @@ class MainActivity : FragmentActivity() {
                                             scope = scope,
                                             title = "Reveal Transfer Key QR",
                                             subtitle = "Verify fingerprint to display your key QR",
+                                            startSession = false,
                                             onUnlocked = { dek -> vm.revealTransferKey(dek) },
                                             onError = { vm.emitMessage(it) }
                                         )
