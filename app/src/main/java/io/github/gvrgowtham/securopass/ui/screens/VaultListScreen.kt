@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoFixHigh
@@ -59,6 +58,7 @@ import io.github.gvrgowtham.securopass.data.model.VaultCategory
 import io.github.gvrgowtham.securopass.data.model.VaultEntrySummary
 import io.github.gvrgowtham.securopass.security.UnlockSessionState
 import io.github.gvrgowtham.securopass.ui.VaultListUiState
+import io.github.gvrgowtham.securopass.ui.components.ActiveUnlockSessionBanner
 import io.github.gvrgowtham.securopass.ui.components.EntryAvatar
 import io.github.gvrgowtham.securopass.ui.components.InsetDivider
 import io.github.gvrgowtham.securopass.ui.components.InsetGroupCard
@@ -148,35 +148,14 @@ fun VaultListScreen(
                     )
                 }
             }
-
-            if (sessionState is UnlockSessionState.Unlocked) {
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    onClick = onLockNow,
-                    shape = CircleShape,
-                    color = ext.emeraldSoft
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LockOpen,
-                            contentDescription = "Lock vault",
-                            tint = ext.emeraldText,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = formatCountdown(sessionState.remainingSeconds),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ext.emeraldText
-                        )
-                    }
-                }
-            }
         }
+
+        // Contextual active-session bar (only shown while the unlock countdown is running)
+        ActiveUnlockSessionBanner(
+            sessionState = sessionState,
+            onLockNow = onLockNow,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+        )
 
         // Filled pill search bar (Apple/Google Passwords aesthetic)
         Surface(
@@ -559,9 +538,4 @@ private fun EmptyVaultView(
             }
         }
     }
-}
-
-private fun formatCountdown(totalSeconds: Long): String {
-    val safe = totalSeconds.coerceAtLeast(0L)
-    return "%d:%02d".format(safe / 60, safe % 60)
 }

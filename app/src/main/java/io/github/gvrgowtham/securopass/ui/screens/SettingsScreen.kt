@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.ContentPasteOff
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Shield
@@ -69,6 +68,7 @@ import io.github.gvrgowtham.securopass.data.sync.E2eeKeyBackupStatus
 import io.github.gvrgowtham.securopass.security.QrBitmapGenerator
 import io.github.gvrgowtham.securopass.security.UnlockSessionManager
 import io.github.gvrgowtham.securopass.security.UnlockSessionState
+import io.github.gvrgowtham.securopass.ui.components.ActiveUnlockSessionBanner
 import io.github.gvrgowtham.securopass.ui.components.InsetDivider
 import io.github.gvrgowtham.securopass.ui.components.InsetGroupCard
 import io.github.gvrgowtham.securopass.ui.components.SectionLabel
@@ -390,6 +390,12 @@ fun SettingsScreen(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp)
         )
 
+        ActiveUnlockSessionBanner(
+            sessionState = sessionState,
+            onLockNow = onLockNow,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+        )
+
         // BACKUP & SYNC
         SectionLabel("Backup & Sync")
         InsetGroupCard(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -494,16 +500,6 @@ fun SettingsScreen(
                 },
                 onClick = { activeSheet = SettingsSheet.CLIPBOARD_PICKER }
             )
-
-            if (sessionState is UnlockSessionState.Unlocked) {
-                InsetDivider(startIndent = 56.dp)
-                SettingsRow(
-                    icon = Icons.Outlined.Lock,
-                    title = "Lock vault now",
-                    subtitle = "Clears active unlock session immediately",
-                    onClick = onLockNow
-                )
-            }
         }
 
         // AUTOFILL
