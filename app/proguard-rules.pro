@@ -26,6 +26,11 @@
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 
+# Keep JNI native memory wiper class and native method names for libsecuropass_native.so
+-keep class io.github.gvrgowtham.securopass.security.NativeMemoryWiper {
+    native <methods>;
+}
+
 # Suppress harmless optional OkHttp/Conscrypt/BouncyCastle R8 warnings
 -dontwarn org.bouncycastle.**
 -dontwarn org.conscrypt.**

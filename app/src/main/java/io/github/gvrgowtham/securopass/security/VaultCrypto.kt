@@ -2,7 +2,6 @@ package io.github.gvrgowtham.securopass.security
 
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
-import java.util.Arrays
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -73,8 +72,6 @@ object VaultCrypto {
     }
 
     fun wipe(bytes: ByteArray?) {
-        if (bytes != null) {
-            Arrays.fill(bytes, 0.toByte())
-        }
+        NativeMemoryWiper.wipe(bytes)
     }
 }

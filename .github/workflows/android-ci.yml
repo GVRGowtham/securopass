@@ -47,6 +47,31 @@ jobs:
           UMBRAPASS_KEY_PASSWORD: ${{ secrets.UMBRAPASS_KEY_PASSWORD }}
         run: ./gradlew assembleRelease bundleRelease
 
+      - name: Verify AAB native debug symbols & 16 KB page alignment
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          echo "=== Bundled native debug symbols ==="
+          unzip -l "$AAB" | grep "BUNDLE-METADATA/com.android.tools.build.debugsymbols/" || true
+          SYM_COUNT=$(unzip -l "$AAB" | grep -c "BUNDLE-METADATA/com.android.tools.build.debugsymbols/.*libsecuropass_native\.so\.sym" || true)
+          if [ "$SYM_COUNT" -lt 4 ]; then
+            echo "ERROR: Expected 4 ABI symbol files for libsecuropass_native.so, found $SYM_COUNT"
+            exit 1
+          fi
+          TMPDIR=$(mktemp -d)
+          unzip -q "$AAB" "base/lib/arm64-v8a/libsecuropass_native.so" "base/lib/x86_64/libsecuropass_native.so" -d "$TMPDIR"
+          for abi in arm64-v8a x86_64; do
+            SO="$TMPDIR/base/lib/$abi/libsecuropass_native.so"
+            ALIGN=$(readelf -lW "$SO" | awk '/LOAD/ {print $NF}' | sort -u)
+            echo "$abi libsecuropass_native.so LOAD align: $ALIGN"
+            if ! echo "$ALIGN" | grep -q "0x4000"; then
+              echo "ERROR: $abi libsecuropass_native.so is not 16 KB aligned!"
+              exit 1
+            fi
+          done
+          rm -rf "$TMPDIR"
+
       - name: Build Debug APK (Pull Requests)
         if: github.event_name == 'pull_request'
         run: ./gradlew assembleDebug

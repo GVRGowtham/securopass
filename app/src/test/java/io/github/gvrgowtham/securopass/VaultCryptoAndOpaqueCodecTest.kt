@@ -85,4 +85,14 @@ class VaultCryptoAndOpaqueCodecTest {
         val restored = OpaqueVaultCodec.decodeFromOpaqueBlob(blob, dek)
         assertEquals(snapshot, restored)
     }
+
+    @Test
+    fun wipe_zeroesBufferAndHandlesNullOrEmpty() {
+        val secret = byteArrayOf(1, 2, 3, 42, -1, 127)
+        VaultCrypto.wipe(secret)
+        assertArrayEquals(ByteArray(secret.size), secret)
+
+        VaultCrypto.wipe(ByteArray(0))
+        VaultCrypto.wipe(null)
+    }
 }
