@@ -31,6 +31,14 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 
 /**
+ * Thrown when an existing encrypted vault blob in Google Drive cannot be decrypted with this
+ * device's DEK (e.g. switching phones without Block Store E2EE or switching signing keys).
+ */
+class DriveBackupKeyMismatchException(
+    cause: Throwable? = null
+) : Exception("Cloud backup was encrypted with a different device key.", cause)
+
+/**
  * Single source of truth for offline-first credential storage and automatic opaque
  * Google Drive `appDataFolder` backup.
  */
@@ -278,7 +286,16 @@ class VaultRepository(
                 return@runCatching 0
             }
 
-            val remoteSnapshot = OpaqueVaultCodec.decodeFromOpaqueBlob(remoteBlob, dek)
+            val remoteSnapshot = try {
+                OpaqueVaultCodec.decodeFromOpaqueBlob(remoteBlob, dek)
+            } catch (e: javax.crypto.AEADBadTagException) {
+                throw DriveBackupKeyMismatchException(e)
+            } catch (e: java.security.GeneralSecurityException) {
+                if (e.message?.contains("BAD_DECRYPT", ignoreCase = true) == true) {
+                    throw DriveBackupKeyMismatchException(e)
+                }
+                throw e
+            }
             val localAll = dao.getAllIncludingDeleted()
             val merged = VaultMerger.merge(localAll, remoteSnapshot.records)
             dao.upsertAll(merged)
@@ -299,9 +316,14 @@ class VaultRepository(
             )
             merged.count { it.deletedAtEpochMs == null }
         }.onFailure { error ->
+            val friendlyMsg = if (error is DriveBackupKeyMismatchException) {
+                "Cloud backup was encrypted with a different device key."
+            } else {
+                error.localizedMessage ?: "Restore failed"
+            }
             preferences.setDriveSyncStatus(
                 state = DriveSyncState.ERROR,
-                errorMessage = error.localizedMessage ?: "Restore failed"
+                errorMessage = friendlyMsg
             )
         }
     }
@@ -327,6 +349,49 @@ class VaultRepository(
                 preferences.setDriveSyncStatus(
                     state = DriveSyncState.ERROR,
                     errorMessage = error.localizedMessage ?: "Backup failed"
+                )
+            }
+        }
+
+    /**
+     * Explicit user recovery path after [DriveBackupKeyMismatchException]: replaces the
+     * unreadable remote blob with a fresh encrypted snapshot from this device and connects Drive.
+     */
+    suspend fun replaceCloudBackupAndConnect(accessToken: String, dek: ByteArray): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            backupNow(accessToken, dek).onSuccess {
+                preferences.setDriveConnected(true)
+                preferences.setDriveSyncStatus(
+                    state = DriveSyncState.SYNCED,
+                    syncedAtEpochMs = System.currentTimeMillis()
+                )
+            }
+        }
+
+    /**
+     * Disconnects Google Drive syncing on this device without deleting the existing Drive backup.
+     */
+    suspend fun disconnectDrive() = withContext(Dispatchers.IO) {
+        VaultSyncWorker.cancelPending(context)
+        preferences.setDriveConnected(false)
+    }
+
+    /**
+     * Permanently deletes the encrypted backup file from Google Drive `appDataFolder`,
+     * cancels pending uploads, and disconnects Drive backup while keeping all local passwords safe.
+     */
+    suspend fun deleteCloudBackup(accessToken: String): Result<Boolean> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                VaultSyncWorker.cancelPending(context)
+                val deleted = driveClient.deleteVaultFile(accessToken)
+                backupStorage.clear()
+                preferences.setDriveConnected(false)
+                deleted
+            }.onFailure { error ->
+                preferences.setDriveSyncStatus(
+                    state = DriveSyncState.ERROR,
+                    errorMessage = error.localizedMessage ?: "Failed to delete cloud backup"
                 )
             }
         }

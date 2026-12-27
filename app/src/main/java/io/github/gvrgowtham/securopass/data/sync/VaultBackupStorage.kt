@@ -29,4 +29,10 @@ class VaultBackupStorage(context: Context) {
 
     @Synchronized
     fun hasPendingBlob(): Boolean = blobFile.exists() && blobFile.length() > 0L
+
+    @Synchronized
+    fun clear() {
+        blobFile.delete()
+        tmpFile.delete()
+    }
 }

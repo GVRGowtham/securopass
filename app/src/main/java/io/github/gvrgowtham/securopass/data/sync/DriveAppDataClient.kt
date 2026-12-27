@@ -108,6 +108,28 @@ class DriveAppDataClient(
             }
         }
 
+    /**
+     * Permanently deletes the encrypted vault blob from the user's hidden Google Drive
+     * `appDataFolder`. Returns true if a remote file was deleted, false if none existed.
+     */
+    suspend fun deleteVaultFile(accessToken: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val existing = findVaultFile(accessToken) ?: return@withContext false
+            val request = Request.Builder()
+                .url("$baseApiUrl/drive/v3/files/${existing.id}")
+                .header("Authorization", "Bearer $accessToken")
+                .delete()
+                .build()
+
+            httpClient.newCall(request).execute().use { response ->
+                if (response.isSuccessful || response.code == 404) {
+                    true
+                } else {
+                    throw IOException("Drive delete failed (HTTP ${response.code})")
+                }
+            }
+        }
+
     private fun createNewBlob(
         accessToken: String,
         opaqueBytes: ByteArray

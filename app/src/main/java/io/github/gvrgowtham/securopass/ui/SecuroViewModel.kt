@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.gvrgowtham.securopass.AppContainer
+import io.github.gvrgowtham.securopass.data.DriveBackupKeyMismatchException
+import io.github.gvrgowtham.securopass.data.local.DriveSyncState
 import io.github.gvrgowtham.securopass.data.local.UserSettings
 import io.github.gvrgowtham.securopass.data.model.LoginIdType
 import io.github.gvrgowtham.securopass.data.model.VaultCategory
@@ -85,6 +87,9 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _transferKeyPayload = MutableStateFlow<String?>(null)
     val transferKeyPayload: StateFlow<String?> = _transferKeyPayload.asStateFlow()
+
+    private val _driveKeyMismatchPending = MutableStateFlow(false)
+    val driveKeyMismatchPending: StateFlow<Boolean> = _driveKeyMismatchPending.asStateFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages = _messages.asSharedFlow()
@@ -243,10 +248,15 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
         _transferKeyPayload.value = null
     }
 
+    fun dismissDriveKeyMismatch() {
+        _driveKeyMismatchPending.value = false
+    }
+
     fun disconnectDrive() {
         viewModelScope.launch {
-            container.preferences.setDriveConnected(false)
-            emitMessage("Google Drive backup disconnected")
+            container.vaultRepository.disconnectDrive()
+            _driveKeyMismatchPending.value = false
+            emitMessage("Google Drive disconnected (cloud backup kept)")
         }
     }
 
@@ -254,16 +264,25 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
         container.driveAuthManager.authorizeDriveAppData()
 
     suspend fun onDriveAuthorized(accessToken: String, dek: ByteArray) {
-        container.preferences.setDriveConnected(true)
         val result = container.vaultRepository.restoreAndMergeFromDrive(accessToken, dek)
         result.fold(
             onSuccess = { count ->
+                container.preferences.setDriveConnected(true)
+                container.preferences.setDriveSyncStatus(
+                    state = DriveSyncState.SYNCED,
+                    syncedAtEpochMs = System.currentTimeMillis()
+                )
+                _driveKeyMismatchPending.value = false
                 emitMessage(
                     if (count > 0) "Google Drive synced ($count passwords)" else "Google Drive connected & backed up"
                 )
             },
             onFailure = { err ->
-                emitMessage("Drive sync issue: ${err.localizedMessage ?: "unknown error"}")
+                if (err is DriveBackupKeyMismatchException) {
+                    _driveKeyMismatchPending.value = true
+                } else {
+                    emitMessage("Drive sync issue: ${err.localizedMessage ?: "unknown error"}")
+                }
             }
         )
     }
@@ -277,8 +296,47 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
 
     suspend fun restoreFromDrive(accessToken: String, dek: ByteArray) {
         container.vaultRepository.restoreAndMergeFromDrive(accessToken, dek).fold(
-            onSuccess = { count -> emitMessage("Restored & merged $count passwords from Drive") },
-            onFailure = { emitMessage("Restore failed: ${it.localizedMessage ?: "unknown error"}") }
+            onSuccess = { count ->
+                _driveKeyMismatchPending.value = false
+                emitMessage("Restored & merged $count passwords from Drive")
+            },
+            onFailure = { err ->
+                if (err is DriveBackupKeyMismatchException) {
+                    _driveKeyMismatchPending.value = true
+                } else {
+                    emitMessage("Restore failed: ${err.localizedMessage ?: "unknown error"}")
+                }
+            }
+        )
+    }
+
+    suspend fun replaceCloudBackupAndConnect(accessToken: String, dek: ByteArray) {
+        container.vaultRepository.replaceCloudBackupAndConnect(accessToken, dek).fold(
+            onSuccess = {
+                _driveKeyMismatchPending.value = false
+                emitMessage("Replaced cloud backup & connected Google Drive")
+            },
+            onFailure = { err ->
+                emitMessage("Replace failed: ${err.localizedMessage ?: "unknown error"}")
+            }
+        )
+    }
+
+    suspend fun deleteCloudBackup(accessToken: String) {
+        container.vaultRepository.deleteCloudBackup(accessToken).fold(
+            onSuccess = { deleted ->
+                _driveKeyMismatchPending.value = false
+                emitMessage(
+                    if (deleted) {
+                        "Cloud backup deleted from Google Drive"
+                    } else {
+                        "No cloud backup found · Google Drive disconnected"
+                    }
+                )
+            },
+            onFailure = { err ->
+                emitMessage("Could not delete cloud backup: ${err.localizedMessage ?: "unknown error"}")
+            }
         )
     }
 

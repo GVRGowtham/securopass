@@ -72,7 +72,7 @@ import java.util.Date
 import java.util.Locale
 
 private enum class MainTab { PASSWORDS, SETTINGS }
-private enum class PendingDriveAction { CONNECT, BACKUP, RESTORE }
+private enum class PendingDriveAction { CONNECT, BACKUP, RESTORE, REPLACE_CLOUD, DELETE_CLOUD }
 
 class MainActivity : FragmentActivity() {
 
@@ -103,6 +103,7 @@ class MainActivity : FragmentActivity() {
                 val activeEntry by vm.activeDecryptedEntry.collectAsStateWithLifecycle()
                 val e2eeStatus by vm.e2eeStatus.collectAsStateWithLifecycle()
                 val transferKeyPayload by vm.transferKeyPayload.collectAsStateWithLifecycle()
+                val driveKeyMismatchPending by vm.driveKeyMismatchPending.collectAsStateWithLifecycle()
 
                 var selectedTab by remember { mutableStateOf(MainTab.PASSWORDS) }
                 var showEditor by remember { mutableStateOf(false) }
@@ -128,17 +129,27 @@ class MainActivity : FragmentActivity() {
                 }
 
                 fun executeDriveAction(action: PendingDriveAction, accessToken: String) {
+                    val (promptTitle, promptSub) = when (action) {
+                        PendingDriveAction.DELETE_CLOUD ->
+                            "Delete Drive cloud backup" to "Verify fingerprint to permanently delete your cloud backup"
+                        PendingDriveAction.REPLACE_CLOUD ->
+                            "Replace Drive cloud backup" to "Verify fingerprint to encrypt and overwrite cloud backup"
+                        else ->
+                            "Verify fingerprint for Drive sync" to "Required to encrypt or decrypt your Drive backup"
+                    }
                     container.keyCoordinator.requireUnlockedDek(
                         activity = this@MainActivity,
                         scope = scope,
-                        title = "Verify fingerprint for Drive sync",
-                        subtitle = "Required to encrypt or decrypt your Drive backup",
+                        title = promptTitle,
+                        subtitle = promptSub,
                         startSession = false,
                         onUnlocked = { dek ->
                             when (action) {
                                 PendingDriveAction.CONNECT -> vm.onDriveAuthorized(accessToken, dek)
                                 PendingDriveAction.BACKUP -> vm.backupNow(accessToken, dek)
                                 PendingDriveAction.RESTORE -> vm.restoreFromDrive(accessToken, dek)
+                                PendingDriveAction.REPLACE_CLOUD -> vm.replaceCloudBackupAndConnect(accessToken, dek)
+                                PendingDriveAction.DELETE_CLOUD -> vm.deleteCloudBackup(accessToken)
                             }
                         },
                         onError = { vm.emitMessage(it) }
@@ -413,12 +424,16 @@ class MainActivity : FragmentActivity() {
                                     isAutofillEnabled = isAutofillEnabled,
                                     vaultEntryCount = totalEntryCount,
                                     transferKeyPayload = transferKeyPayload,
+                                    driveKeyMismatchPending = driveKeyMismatchPending,
                                     pendingCsvImport = pendingCsvImport,
                                     completedCsvImport = completedCsvImport,
                                     onConnectDrive = { launchDriveFlow(PendingDriveAction.CONNECT) },
                                     onDisconnectDrive = vm::disconnectDrive,
+                                    onDeleteCloudBackup = { launchDriveFlow(PendingDriveAction.DELETE_CLOUD) },
                                     onBackupNow = { launchDriveFlow(PendingDriveAction.BACKUP) },
                                     onRestoreFromDrive = { launchDriveFlow(PendingDriveAction.RESTORE) },
+                                    onReplaceCloudBackup = { launchDriveFlow(PendingDriveAction.REPLACE_CLOUD) },
+                                    onDismissDriveKeyMismatch = vm::dismissDriveKeyMismatch,
                                     onShowTransferKeyQr = {
                                         container.keyCoordinator.requireUnlockedDek(
                                             activity = this@MainActivity,

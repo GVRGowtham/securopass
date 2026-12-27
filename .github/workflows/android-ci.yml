@@ -65,17 +65,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          VERSION_NAME=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          AAB_NAME="SecuroPass-v${VERSION_NAME}-release.aab"
           cp app/build/outputs/apk/release/app-release.apk securopass-release.apk
-          cp app/build/outputs/bundle/release/app-release.aab SecuroPass-v1.0.0-release.aab
+          cp app/build/outputs/bundle/release/app-release.aab "$AAB_NAME"
           APKSIGNER=$(ls -d "${ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -n1)
           SHA1=$("$APKSIGNER" verify --print-certs securopass-release.apk | grep -m1 'SHA-1 digest:' | awk '{print $NF}' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
-          echo "Signed APK SHA-1: $SHA1"
-          NOTES="Consistently signed sideload APK + Play Store AAB (targetSdk 36) from commit ${GITHUB_SHA::7} (SHA-1: \`${SHA1}\`)."
+          echo "Signed APK SHA-1: $SHA1 (v${VERSION_NAME})"
+          NOTES="Consistently signed sideload APK + Play Store AAB v${VERSION_NAME} (targetSdk 36) from commit ${GITHUB_SHA::7} (SHA-1: \`${SHA1}\`)."
           if gh release view dev-latest >/dev/null 2>&1; then
-            gh release upload dev-latest securopass-release.apk SecuroPass-v1.0.0-release.aab --clobber
+            gh release upload dev-latest securopass-release.apk "$AAB_NAME" --clobber
             gh release edit dev-latest --prerelease --title "SecuroPass Preview (Signed APK + Play Store AAB)" --notes "$NOTES"
           else
-            gh release create dev-latest securopass-release.apk SecuroPass-v1.0.0-release.aab \
+            gh release create dev-latest securopass-release.apk "$AAB_NAME" \
               --prerelease \
               --title "SecuroPass Preview (Signed APK + Play Store AAB)" \
               --notes "$NOTES"

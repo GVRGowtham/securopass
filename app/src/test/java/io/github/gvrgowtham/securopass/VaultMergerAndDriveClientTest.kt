@@ -108,6 +108,25 @@ class VaultMergerAndDriveClientTest {
             )
             val downloaded = client.downloadOpaqueBlob("fake-token")
             assertArrayEquals(opaquePayload, downloaded)
+
+            // 3. deleteVaultFile deletes existing file-123
+            server.enqueue(
+                MockResponse().setBody("""{"files":[{"id":"file-123","name":"securopass_vault.bin"}]}""")
+            )
+            server.enqueue(MockResponse().setResponseCode(204))
+            assertEquals(true, client.deleteVaultFile("fake-token"))
+
+            // Drain download list + download media + delete list requests, then verify DELETE request
+            server.takeRequest()
+            server.takeRequest()
+            server.takeRequest()
+            val deleteReq = server.takeRequest()
+            assertEquals("DELETE", deleteReq.method)
+            assertEquals("/drive/v3/files/file-123", deleteReq.path)
+
+            // 4. deleteVaultFile returns false when no remote file exists
+            server.enqueue(MockResponse().setBody("""{"files":[]}"""))
+            assertEquals(false, client.deleteVaultFile("fake-token"))
         } finally {
             server.shutdown()
         }

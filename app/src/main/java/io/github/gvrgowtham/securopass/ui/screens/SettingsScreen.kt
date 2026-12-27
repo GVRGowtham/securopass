@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.gvrgowtham.securopass.BuildConfig
 import io.github.gvrgowtham.securopass.data.local.DriveSyncState
 import io.github.gvrgowtham.securopass.data.local.UserSettings
 import io.github.gvrgowtham.securopass.data.sync.E2eeKeyBackupStatus
@@ -123,12 +124,16 @@ fun SettingsScreen(
     isAutofillEnabled: Boolean,
     vaultEntryCount: Int,
     transferKeyPayload: String?,
+    driveKeyMismatchPending: Boolean,
     pendingCsvImport: PendingCsvImportUi?,
     completedCsvImport: CompletedCsvImportUi?,
     onConnectDrive: () -> Unit,
     onDisconnectDrive: () -> Unit,
+    onDeleteCloudBackup: () -> Unit,
     onBackupNow: () -> Unit,
     onRestoreFromDrive: () -> Unit,
+    onReplaceCloudBackup: () -> Unit,
+    onDismissDriveKeyMismatch: () -> Unit,
     onShowTransferKeyQr: () -> Unit,
     onDismissTransferKeyQr: () -> Unit,
     onImportTransferKeyPayload: (String) -> Unit,
@@ -147,8 +152,90 @@ fun SettingsScreen(
     val ext = LocalSecuroColors.current
     var activeSheet by remember { mutableStateOf<SettingsSheet?>(null) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var showDeleteCloudConfirm by remember { mutableStateOf(false) }
     var duplicateStrategy by remember(pendingCsvImport?.uri) {
         mutableStateOf(CsvDuplicateStrategy.SKIP)
+    }
+
+    if (driveKeyMismatchPending) {
+        AlertDialog(
+            onDismissRequest = onDismissDriveKeyMismatch,
+            title = { Text("Different encryption key on Drive") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Your Google Drive already contains an encrypted SecuroPass backup from another device or install. Auto-backup is paused so your existing cloud backup isn't overwritten.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Scan your Transfer Key QR from your previous phone to decrypt and restore it, or replace the cloud backup to start fresh with this device's key.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDismissDriveKeyMismatch()
+                        showImportDialog = true
+                    },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Import Transfer Key QR")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = onDismissDriveKeyMismatch) {
+                        Text("Cancel")
+                    }
+                    TextButton(
+                        onClick = {
+                            onDismissDriveKeyMismatch()
+                            onReplaceCloudBackup()
+                        }
+                    ) {
+                        Text("Replace backup", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        )
+    }
+
+    if (showDeleteCloudConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteCloudConfirm = false },
+            title = { Text("Delete cloud backup?") },
+            text = {
+                Text(
+                    text = "This permanently deletes your encrypted backup file (securopass_vault.bin) from Google Drive and turns off Drive syncing. All passwords stored locally on this phone will remain untouched.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteCloudConfirm = false
+                        onDeleteCloudBackup()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Delete backup")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteCloudConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     // Transfer Key QR Display Dialog (biometric-gated)
@@ -284,14 +371,36 @@ fun SettingsScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Text("Restore & merge from Drive")
                             }
-                            TextButton(
+                            OutlinedButton(
                                 onClick = {
                                     activeSheet = null
                                     onDisconnectDrive()
                                 },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) {
+                                Text("Disconnect Google Drive")
+                            }
+                            Text(
+                                text = "Disconnect pauses syncing on this phone while keeping your encrypted backup in Google Drive.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(
+                                onClick = {
+                                    activeSheet = null
+                                    showDeleteCloudConfirm = true
+                                },
                                 modifier = Modifier.align(Alignment.CenterHorizontally)
                             ) {
-                                Text("Disconnect Google Drive", color = MaterialTheme.colorScheme.error)
+                                Icon(
+                                    Icons.Outlined.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Delete cloud backup from Drive", color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -896,7 +1005,7 @@ fun SettingsScreen(
             InsetDivider(startIndent = 56.dp)
             SettingsRow(
                 icon = Icons.Outlined.Info,
-                title = "SecuroPass v1.0",
+                title = "SecuroPass v${BuildConfig.VERSION_NAME}",
                 subtitle = "Open Source · GNU GPL-3.0 · Zero telemetry",
                 showChevron = false,
                 onClick = {}
