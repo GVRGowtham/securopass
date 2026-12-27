@@ -3,119 +3,274 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SecuroPass — Offline-First Android Password Manager</title>
+  <title>SecuroPass — Passwords that stay yours</title>
   <meta name="description" content="SecuroPass is a free, open-source (GPL-3.0), offline-first Android password manager with fingerprint protection and opaque AES-256-GCM backups to your own Google Drive appDataFolder." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="container">
-    <header>
+  <header class="site-header">
+    <div class="container header-inner">
       <a class="brand" href="./">
-        <span class="brand-icon" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 108 108" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M54 14 L84 25 V52 C84 72 71 88 54 94 C37 88 24 72 24 52 V25 Z" fill="#7C8CFF"/>
-            <path d="M54 22 L76 30.5 V52 C76 67.5 66 80 54 85.2 C42 80 32 67.5 32 52 V30.5 Z" fill="#161D33"/>
-            <circle cx="54" cy="48" r="7.5" fill="#E5ECFF"/>
-            <path d="M50 53 H58 L60 70 H48 Z" fill="#E5ECFF"/>
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 108 108" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M54 14 L84 25 V52 C84 72 71 88 54 94 C37 88 24 72 24 52 V25 Z" fill="#FFFFFF"/>
+            <path d="M54 22 L76 30.5 V52 C76 67.5 66 80 54 85.2 C42 80 32 67.5 32 52 V30.5 Z" fill="#0F4C45"/>
+            <circle cx="54" cy="48" r="7.5" fill="#D1FAE5"/>
+            <path d="M50 53 H58 L60 70 H48 Z" fill="#D1FAE5"/>
           </svg>
         </span>
         <span>SecuroPass</span>
       </a>
-      <nav>
-        <a class="active" href="./">Home</a>
+      <nav class="site-nav">
+        <a class="hide-mobile" href="#how-it-works">How it works</a>
+        <a class="hide-mobile" href="#features">Features</a>
         <a href="./privacy.html">Privacy Policy</a>
-        <a href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener">GitHub</a>
+        <a class="hide-mobile" href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener">GitHub</a>
+        <a class="nav-cta" href="https://github.com/GVRGowtham/securopass/releases/download/dev-latest/securopass-release.apk">Get APK</a>
       </nav>
-    </header>
+    </div>
+  </header>
 
-    <main>
-      <section class="hero">
-        <div class="badge">Open Source (GPL-3.0) · Offline-First · Zero Proprietary Servers</div>
-        <h1>Your passwords stay on your phone—and in your own Drive.</h1>
-        <p class="lead">
-          SecuroPass is an offline-first, fingerprint-protected password manager for Android.
-          Every saved password is encrypted locally with AES-256-GCM and backed up as an unreadable,
-          unformatted binary blob inside your own Google Drive hidden <code>appDataFolder</code>.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/GVRGowtham/securopass/releases/download/dev-latest/securopass-release.apk">
-            Download Android APK
-          </a>
-          <a class="btn btn-secondary" href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener">
-            View Source on GitHub
-          </a>
-          <a class="btn btn-secondary" href="./privacy.html">
-            Privacy Policy
-          </a>
+  <main class="container">
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <div class="pill-badge">
+            <span class="pill-dot" aria-hidden="true"></span>
+            Open Source · GPL-3.0 · Offline-First Android
+          </div>
+          <h1>Passwords that stay yours.</h1>
+          <p class="hero-lead">
+            A calm, fingerprint-protected password manager with zero vendor servers.
+            Every password is encrypted on your phone and quietly backed up as an
+            unreadable blob inside your own Google Drive.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/GVRGowtham/securopass/releases/download/dev-latest/securopass-release.apk">
+              Download Android APK
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener">
+              View Source
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span>Android 9+</span>
+            <span>·</span>
+            <span>No master password to memorize</span>
+            <span>·</span>
+            <span>Zero ads or analytics</span>
+          </div>
         </div>
-      </section>
 
-      <section class="grid" aria-label="Key Features">
-        <article class="card">
-          <h3>Fingerprint-Protected Access</h3>
+        <div class="phone-wrap" aria-label="SecuroPass Android UI Preview">
+          <div class="phone-frame">
+            <div class="phone-screen">
+              <div class="phone-notch" aria-hidden="true"></div>
+
+              <div class="mock-topbar">
+                <span class="mock-title">Passwords</span>
+                <div class="mock-pills">
+                  <span class="mock-pill mock-pill-sync"><span class="mock-dot"></span>Backed up</span>
+                  <span class="mock-pill mock-pill-unlock">4:38</span>
+                </div>
+              </div>
+
+              <div class="mock-search">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <span>Search passwords</span>
+              </div>
+
+              <div class="mock-list">
+                <div class="mock-row">
+                  <div class="mock-avatar av-teal">H</div>
+                  <div class="mock-row-text">
+                    <div class="mock-row-title">HDFC Bank</div>
+                    <div class="mock-row-sub">hdfcbank.com</div>
+                  </div>
+                </div>
+                <div class="mock-row">
+                  <div class="mock-avatar av-blue">G</div>
+                  <div class="mock-row-text">
+                    <div class="mock-row-title">GitHub</div>
+                    <div class="mock-row-sub">github.com</div>
+                  </div>
+                </div>
+                <div class="mock-row">
+                  <div class="mock-avatar av-sand">J</div>
+                  <div class="mock-row-text">
+                    <div class="mock-row-title">JioFiber Wi-Fi</div>
+                    <div class="mock-row-sub">Wi-Fi</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mock-sheet">
+                <div class="mock-handle" aria-hidden="true"></div>
+                <div class="mock-sheet-head">
+                  <div class="mock-avatar av-teal">H</div>
+                  <div class="mock-row-text">
+                    <div class="mock-row-title">HDFC Bank</div>
+                    <div class="mock-row-sub">Banking · hdfcbank.com</div>
+                  </div>
+                </div>
+                <div class="mock-sheet-box">
+                  <div class="mock-field">
+                    <div class="mock-label">Phone number</div>
+                    <div class="mock-val">+91 98765 43210</div>
+                  </div>
+                  <div class="mock-field">
+                    <div class="mock-label">Password</div>
+                    <div class="mock-val mock-val-mono">••••••••••••••</div>
+                  </div>
+                </div>
+                <div class="mock-copy-btn">Copy Password</div>
+              </div>
+
+              <div class="mock-nav">
+                <div class="mock-nav-active">Passwords</div>
+                <div class="mock-nav-muted">Settings</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how-it-works">
+      <div class="section-kicker">How your data stays yours</div>
+      <h2 class="section-title">Encrypted before it ever leaves your phone.</h2>
+      <p class="section-sub">
+        There is no SecuroPass server, no cloud account, and no readable file in your Google Drive.
+      </p>
+
+      <div class="flow-grid">
+        <article class="flow-card">
+          <span class="step-num">01 · On your phone</span>
+          <h3>Hardware-sealed vault</h3>
           <p>
-            Browse your account list immediately; tapping any password triggers hardware-backed Android
-            Keystore biometric verification, unlocking a configurable 5-minute session for smooth multi-login workflows.
+            Every login, phone number, password, and note is encrypted locally with AES-256-GCM.
+            Your 256-bit key stays locked inside Android Keystore behind your fingerprint.
           </p>
         </article>
 
-        <article class="card">
-          <h3>Opaque Google Drive Backup</h3>
+        <article class="flow-card">
+          <span class="step-num">02 · Before upload</span>
+          <h3>4 KiB-padded opaque blob</h3>
           <p>
-            Every save queues an automatic upload of a 4 KiB-padded AES-256-GCM binary blob to your own
-            Google Drive hidden <code>appDataFolder</code>. Zero SecuroPass servers ever touch your data.
+            On every save, SecuroPass bundles the entire vault, pads it to 4 KiB blocks so even
+            your entry count stays hidden, and encrypts it into unreadable binary bytes.
           </p>
         </article>
 
-        <article class="card">
-          <h3>No Master Password to Memorize</h3>
+        <article class="flow-card">
+          <span class="step-num">03 · Your Google Drive</span>
+          <h3>Hidden appDataFolder only</h3>
           <p>
-            Your random 256-bit vault key is backed up end-to-end encrypted via Android Block Store under
-            your device screen lock—plus an optional Emergency Transfer Key QR fallback in Settings.
+            The encrypted blob syncs automatically to your own Google Drive's private app folder
+            using the narrow <code>drive.appdata</code> scope—even catching up after offline edits.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="section-kicker">Designed for everyday phones</div>
+      <h2 class="section-title">Fast to open. Effortless to copy.</h2>
+      <p class="section-sub">
+        Built for real mobile sign-ins—whether an account uses an email, phone number, username, or just a PIN.
+      </p>
+
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 0 0 8 11a4 4 0 1 1 8 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0 0 15.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 0 0 8 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/></svg>
+          </div>
+          <h3>Fingerprint + 5-min window</h3>
+          <p>
+            Browse titles immediately; verify your fingerprint once to unlock a smooth 5-minute window
+            for multi-login workflows. Locks instantly when your screen turns off.
           </p>
         </article>
 
-        <article class="card">
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h3>Zero master password</h3>
+          <p>
+            Your encryption key backs up end-to-end encrypted via Android Block Store under your phone's
+            screen lock—plus an optional Transfer Key QR fallback in Settings.
+          </p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+          </div>
           <h3>Native Android Autofill</h3>
           <p>
-            Built-in <code>AutofillService</code> matches native apps and mobile browsers with Android 11+
-            inline keyboard suggestions, biometric unlock, and save-on-submit.
+            Fills credentials across apps and Chrome/Firefox with Android 11+ inline keyboard chips,
+            fingerprint unlock, and save-on-submit.
           </p>
         </article>
 
-        <article class="card">
-          <h3>Hardened On-Device Privacy</h3>
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+          </div>
+          <h3>Email, phone, or PIN-only</h3>
           <p>
-            Screenshots and Recents previews are blocked via <code>FLAG_SECURE</code>, copied passwords are
-            marked sensitive and auto-cleared after 30 seconds, and the vault locks immediately on screen off.
+            One-tap Email, Phone, or Username chips switch your keyboard automatically—and leave it
+            blank anytime for PIN-only or Wi-Fi entries.
           </p>
         </article>
 
-        <article class="card">
-          <h3>100% Free &amp; Auditable</h3>
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3>Clipboard &amp; screen safety</h3>
           <p>
-            Zero ads, zero analytics, zero subscriptions. Every line of encryption and sync logic is open
-            under the GNU GPL-3.0 license on GitHub.
+            Screenshots and Recents previews are blocked via <code>FLAG_SECURE</code>. Copied passwords
+            stay hidden from clipboard previews and auto-clear after 30 seconds.
           </p>
         </article>
-      </section>
 
-      <div class="callout">
-        <strong>Privacy Commitment:</strong> SecuroPass requests only the narrow, non-sensitive
-        <code>https://www.googleapis.com/auth/drive.appdata</code> scope when you opt into Google Drive backup.
-        It can never see, list, or modify any other file in your Google Drive. Read our full
-        <a href="./privacy.html">Privacy Policy</a>.
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </div>
+          <h3>Open source forever</h3>
+          <p>
+            Free, non-commercial, and licensed under GNU GPL-3.0. Audit every line of encryption,
+            Autofill, and Drive sync code directly on GitHub.
+          </p>
+        </article>
       </div>
-    </main>
 
-    <footer>
-      <span>SecuroPass · Open Source (GPL-3.0) · Developed by Gowtham Venkat</span>
-      <span>
-        <a href="./privacy.html">Privacy Policy</a> ·
-        <a href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener">GitHub</a> ·
+      <div class="trust-banner">
+        <p>
+          <strong>Strict Google Drive Isolation:</strong> When you enable backup, SecuroPass requests
+          only the non-sensitive <code>https://www.googleapis.com/auth/drive.appdata</code> scope. It can
+          never see, list, or edit your personal Drive files.
+        </p>
+        <a class="btn btn-secondary" href="./privacy.html">Read Privacy Policy</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>SecuroPass · Open Source (GPL-3.0) · Built by Gowtham Venkat</span>
+      <div class="footer-links">
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener">GitHub</a>
         <a href="mailto:gowthamvenkat2605@gmail.com">Contact</a>
-      </span>
-    </footer>
-  </div>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

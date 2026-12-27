@@ -5,6 +5,7 @@ import io.github.gvrgowtham.securopass.data.local.AppPreferences
 import io.github.gvrgowtham.securopass.data.local.DriveSyncState
 import io.github.gvrgowtham.securopass.data.local.VaultEntryDao
 import io.github.gvrgowtham.securopass.data.local.VaultEntryEntity
+import io.github.gvrgowtham.securopass.data.model.LoginIdType
 import io.github.gvrgowtham.securopass.data.model.VaultBackupSnapshot
 import io.github.gvrgowtham.securopass.data.model.VaultCategory
 import io.github.gvrgowtham.securopass.data.model.VaultEntryDecrypted
@@ -61,6 +62,7 @@ class VaultRepository(
         title: String,
         category: VaultCategory,
         username: String,
+        loginIdType: LoginIdType = LoginIdType.inferFromValue(username),
         password: String,
         url: String,
         websiteDomain: String,
@@ -77,7 +79,8 @@ class VaultRepository(
             username = username.trim(),
             password = password,
             url = url.trim(),
-            notes = notes.trim()
+            notes = notes.trim(),
+            loginIdType = if (username.isBlank()) "" else loginIdType.name
         )
         val payloadBytes = json.encodeToString(payload).toByteArray(Charsets.UTF_8)
         val encryptedPayload = try {
@@ -229,6 +232,8 @@ class VaultRepository(
         } finally {
             VaultCrypto.wipe(decryptedBytes)
         }
+        val resolvedLoginType = LoginIdType.fromNameOrNull(payload.loginIdType)
+            ?: LoginIdType.inferFromValue(payload.username)
         return VaultEntryDecrypted(
             id = entity.id,
             title = entity.title,
@@ -236,6 +241,7 @@ class VaultRepository(
             websiteDomain = entity.websiteDomain,
             appPackageName = entity.appPackageName,
             username = payload.username,
+            loginIdType = resolvedLoginType,
             password = payload.password,
             url = payload.url,
             notes = payload.notes,

@@ -1,5 +1,6 @@
 package io.github.gvrgowtham.securopass.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,40 +20,37 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.gvrgowtham.securopass.data.local.DriveSyncState
@@ -61,152 +59,278 @@ import io.github.gvrgowtham.securopass.data.model.VaultCategory
 import io.github.gvrgowtham.securopass.data.model.VaultEntrySummary
 import io.github.gvrgowtham.securopass.security.UnlockSessionState
 import io.github.gvrgowtham.securopass.ui.VaultListUiState
+import io.github.gvrgowtham.securopass.ui.components.EntryAvatar
+import io.github.gvrgowtham.securopass.ui.components.InsetDivider
+import io.github.gvrgowtham.securopass.ui.components.InsetGroupCard
+import io.github.gvrgowtham.securopass.ui.components.SectionLabel
+import io.github.gvrgowtham.securopass.ui.theme.LocalSecuroColors
 import io.github.gvrgowtham.securopass.ui.theme.SecuroAmber
+import io.github.gvrgowtham.securopass.ui.theme.SecuroCrimson
 import io.github.gvrgowtham.securopass.ui.theme.SecuroEmerald
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultListScreen(
     uiState: VaultListUiState,
     settings: UserSettings,
     sessionState: UnlockSessionState,
+    isAutofillEnabled: Boolean,
     onSearchChange: (String) -> Unit,
     onSelectCategory: (VaultCategory?) -> Unit,
     onEntryClick: (VaultEntrySummary) -> Unit,
-    onToggleFavorite: (VaultEntrySummary) -> Unit,
+    onQuickCopyClick: (VaultEntrySummary) -> Unit,
     onAddClick: () -> Unit,
     onLockNow: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onEnableAutofill: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Shield,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "SecuroPass",
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                },
-                actions = {
-                    if (sessionState is UnlockSessionState.Unlocked) {
-                        AssistChip(
-                            onClick = onLockNow,
-                            label = { Text(formatCountdown(sessionState.remainingSeconds)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.LockOpen,
-                                    contentDescription = "Lock now",
-                                    tint = SecuroEmerald,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        )
-                        Spacer(Modifier.width(4.dp))
-                    }
+    val ext = LocalSecuroColors.current
+    var nudgeDismissed by remember { mutableStateOf(false) }
 
-                    DriveSyncStatusIcon(
-                        syncState = settings.driveSyncState,
-                        onClick = onOpenSettings
-                    )
+    val favorites = remember(uiState.entries) { uiState.entries.filter { it.isFavorite } }
+    val regular = remember(uiState.entries) { uiState.entries.filterNot { it.isFavorite } }
+    val hasAnyItems = uiState.entries.isNotEmpty() || uiState.searchQuery.isNotBlank() || uiState.selectedCategory != null
 
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Minimal clean top header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Passwords",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f)
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAddClick,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+
+            // Subtle Drive sync status dot (taps open Settings)
+            val syncDotColor = when (settings.driveSyncState) {
+                DriveSyncState.SYNCED -> SecuroEmerald
+                DriveSyncState.SYNCING, DriveSyncState.PENDING_OFFLINE -> SecuroAmber
+                DriveSyncState.ERROR -> SecuroCrimson
+                else -> MaterialTheme.colorScheme.outline
+            }
+            Surface(
+                onClick = onOpenSettings,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, ext.border)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add password")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(syncDotColor)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = when (settings.driveSyncState) {
+                            DriveSyncState.SYNCED -> "Backed up"
+                            DriveSyncState.SYNCING -> "Syncing"
+                            DriveSyncState.PENDING_OFFLINE -> "Queued"
+                            DriveSyncState.ERROR -> "Sync error"
+                            DriveSyncState.IDLE -> "Drive on"
+                            DriveSyncState.NOT_CONNECTED -> "Offline"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (sessionState is UnlockSessionState.Unlocked) {
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    onClick = onLockNow,
+                    shape = CircleShape,
+                    color = ext.emeraldSoft
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LockOpen,
+                            contentDescription = "Lock vault",
+                            tint = ext.emeraldText,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = formatCountdown(sessionState.remainingSeconds),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ext.emeraldText
+                        )
+                    }
+                }
             }
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = onSearchChange,
-                placeholder = { Text("Search titles, websites, or apps") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-            )
 
+        // Filled pill search bar (Apple/Google Passwords aesthetic)
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = ext.inputFill,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .height(46.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (uiState.searchQuery.isEmpty()) {
+                        Text(
+                            text = "Search passwords",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    BasicTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = onSearchChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                if (uiState.searchQuery.isNotEmpty()) {
+                    IconButton(
+                        onClick = { onSearchChange("") },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Clear search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Category pills (only shown when vault has entries or active filter)
+        if (hasAnyItems) {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
-                    FilterChip(
+                    CategoryPill(
+                        label = "All",
                         selected = uiState.selectedCategory == null,
-                        onClick = { onSelectCategory(null) },
-                        label = { Text("All") }
+                        onClick = { onSelectCategory(null) }
                     )
                 }
                 items(VaultCategory.entries) { category ->
-                    FilterChip(
+                    CategoryPill(
+                        label = category.displayName,
                         selected = uiState.selectedCategory == category,
                         onClick = {
                             onSelectCategory(
                                 if (uiState.selectedCategory == category) null else category
                             )
-                        },
-                        label = { Text(category.displayName) }
+                        }
                     )
                 }
             }
+        }
 
-            if (uiState.entries.isEmpty()) {
-                EmptyVaultPlaceholder(
-                    isSearching = uiState.searchQuery.isNotBlank() || uiState.selectedCategory != null,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 6.dp,
-                        bottom = 88.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    items(uiState.entries, key = { it.id }) { entry ->
-                        VaultEntryCard(
-                            entry = entry,
-                            isSessionUnlocked = sessionState is UnlockSessionState.Unlocked,
-                            onClick = { onEntryClick(entry) },
-                            onToggleFavorite = { onToggleFavorite(entry) }
+        if (uiState.entries.isEmpty()) {
+            EmptyVaultView(
+                isFiltered = uiState.searchQuery.isNotBlank() || uiState.selectedCategory != null,
+                onAddClick = onAddClick,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                // Compact setup nudge when Drive or Autofill isn't configured yet
+                val showDriveNudge = !settings.driveConnected
+                val showAutofillNudge = !isAutofillEnabled
+                if (!nudgeDismissed && (showDriveNudge || showAutofillNudge)) {
+                    item(key = "setup_nudge") {
+                        SetupNudgeBanner(
+                            showDrive = showDriveNudge,
+                            showAutofill = showAutofillNudge,
+                            onSetupDrive = onOpenSettings,
+                            onSetupAutofill = onEnableAutofill,
+                            onDismiss = { nudgeDismissed = true }
                         )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+
+                if (favorites.isNotEmpty()) {
+                    item(key = "fav_header") {
+                        SectionLabel("Favorites", modifier = Modifier.padding(start = 0.dp))
+                    }
+                    item(key = "fav_card") {
+                        InsetGroupCard {
+                            favorites.forEachIndexed { index, entry ->
+                                PasswordListRow(
+                                    entry = entry,
+                                    isUnlocked = sessionState is UnlockSessionState.Unlocked,
+                                    onClick = { onEntryClick(entry) },
+                                    onQuickCopy = { onQuickCopyClick(entry) }
+                                )
+                                if (index < favorites.lastIndex) {
+                                    InsetDivider(startIndent = 70.dp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (regular.isNotEmpty()) {
+                    item(key = "all_header") {
+                        SectionLabel(
+                            text = if (favorites.isNotEmpty()) "All Passwords" else "${regular.size} Saved",
+                            modifier = Modifier.padding(start = 0.dp)
+                        )
+                    }
+                    item(key = "all_card") {
+                        InsetGroupCard {
+                            regular.forEachIndexed { index, entry ->
+                                PasswordListRow(
+                                    entry = entry,
+                                    isUnlocked = sessionState is UnlockSessionState.Unlocked,
+                                    onClick = { onEntryClick(entry) },
+                                    onQuickCopy = { onQuickCopyClick(entry) }
+                                )
+                                if (index < regular.lastIndex) {
+                                    InsetDivider(startIndent = 70.dp)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -215,78 +339,161 @@ fun VaultListScreen(
 }
 
 @Composable
-private fun VaultEntryCard(
-    entry: VaultEntrySummary,
-    isSessionUnlocked: Boolean,
-    onClick: () -> Unit,
-    onToggleFavorite: () -> Unit
+private fun CategoryPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
 ) {
-    Card(
+    val ext = LocalSecuroColors.current
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+            )
+        },
+        shape = RoundedCornerShape(999.dp),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = ext.border,
+            selectedBorderColor = MaterialTheme.colorScheme.primary
+        ),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    )
+}
+
+@Composable
+private fun PasswordListRow(
+    entry: VaultEntrySummary,
+    isUnlocked: Boolean,
+    onClick: () -> Unit,
+    onQuickCopy: () -> Unit
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        EntryAvatar(title = entry.title, size = 42.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            val subtitle = entry.websiteDomain.ifBlank {
+                entry.appPackageName.ifBlank { entry.category.displayName }
+            }
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (isUnlocked) {
+            IconButton(
+                onClick = onQuickCopy,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ContentCopy,
+                    contentDescription = "Quick copy password",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.Fingerprint,
+                contentDescription = "Tap to unlock",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun SetupNudgeBanner(
+    showDrive: Boolean,
+    showAutofill: Boolean,
+    onSetupDrive: () -> Unit,
+    onSetupAutofill: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val ext = LocalSecuroColors.current
+    Surface(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+        border = BorderStroke(1.dp, ext.border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable { if (showDrive) onSetupDrive() else onSetupAutofill() }
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = entry.title.firstOrNull()?.uppercase() ?: "?",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-
+            Icon(
+                imageVector = if (showDrive) Icons.Rounded.CloudUpload else Icons.Rounded.AutoFixHigh,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
             Spacer(Modifier.width(12.dp))
-
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = entry.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = if (showDrive) "Turn on Google Drive backup" else "Turn on Android Autofill",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.height(2.dp))
-                val subtitle = entry.websiteDomain.ifBlank {
-                    entry.appPackageName.ifBlank { entry.category.displayName }
-                }
                 Text(
-                    text = subtitle,
+                    text = if (showDrive) {
+                        "Auto-save encrypted backups to your own Drive"
+                    } else {
+                        "Fill logins in one tap across apps & Chrome"
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
             Icon(
-                imageVector = if (isSessionUnlocked) Icons.Default.LockOpen else Icons.Default.Fingerprint,
-                contentDescription = if (isSessionUnlocked) "Unlocked" else "Fingerprint required",
-                tint = if (isSessionUnlocked) SecuroEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
-
-            IconButton(onClick = onToggleFavorite) {
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(28.dp)
+            ) {
                 Icon(
-                    imageVector = if (entry.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    contentDescription = "Favorite",
-                    tint = if (entry.isFavorite) SecuroAmber else MaterialTheme.colorScheme.onSurfaceVariant
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = "Dismiss",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
@@ -294,29 +501,9 @@ private fun VaultEntryCard(
 }
 
 @Composable
-private fun DriveSyncStatusIcon(
-    syncState: DriveSyncState,
-    onClick: () -> Unit
-) {
-    val (icon, tint, desc) = when (syncState) {
-        DriveSyncState.SYNCED -> Triple(Icons.Default.CloudDone, SecuroEmerald, "Backed up to Google Drive")
-        DriveSyncState.SYNCING, DriveSyncState.PENDING_OFFLINE ->
-            Triple(Icons.Default.CloudSync, SecuroAmber, "Drive backup pending")
-        DriveSyncState.ERROR ->
-            Triple(Icons.Default.CloudOff, MaterialTheme.colorScheme.error, "Drive backup error")
-        DriveSyncState.IDLE ->
-            Triple(Icons.Default.CloudDone, MaterialTheme.colorScheme.onSurfaceVariant, "Drive connected")
-        DriveSyncState.NOT_CONNECTED ->
-            Triple(Icons.Default.CloudOff, MaterialTheme.colorScheme.onSurfaceVariant, "Offline only")
-    }
-    IconButton(onClick = onClick) {
-        Icon(imageVector = icon, contentDescription = desc, tint = tint)
-    }
-}
-
-@Composable
-private fun EmptyVaultPlaceholder(
-    isSearching: Boolean,
+private fun EmptyVaultView(
+    isFiltered: Boolean,
+    onAddClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -325,45 +512,56 @@ private fun EmptyVaultPlaceholder(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(32.dp)
+            modifier = Modifier.padding(horizontal = 36.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(72.dp)
+            Box(
+                modifier = Modifier
+                    .size(68.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (isSearching) Icons.Default.Search else Icons.Default.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
+                Icon(
+                    imageVector = if (isFiltered) Icons.Outlined.Search else Icons.Rounded.Key,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(30.dp)
+                )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
             Text(
-                text = if (isSearching) "No matching passwords" else "Your offline vault is empty",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                text = if (isFiltered) "No matches found" else "No passwords yet",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = if (isSearching) {
-                    "Try a different search term or clear category filters."
+                text = if (isFiltered) {
+                    "Try a different search or clear your filter."
                 } else {
-                    "Tap + to store your first password. Secrets stay AES-256 encrypted on your phone and back up as opaque ciphertext to your own Google Drive."
+                    "Passwords stay encrypted on your phone and unlock with your fingerprint."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
+            if (!isFiltered) {
+                Spacer(Modifier.height(22.dp))
+                Button(
+                    onClick = onAddClick,
+                    shape = RoundedCornerShape(999.dp)
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add your first password")
+                }
+            }
         }
     }
 }
 
 private fun formatCountdown(totalSeconds: Long): String {
     val safe = totalSeconds.coerceAtLeast(0L)
-    val mins = safe / 60
-    val secs = safe % 60
-    return "%d:%02d".format(mins, secs)
+    return "%d:%02d".format(safe / 60, safe % 60)
 }

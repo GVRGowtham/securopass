@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.gvrgowtham.securopass.AppContainer
 import io.github.gvrgowtham.securopass.data.local.UserSettings
+import io.github.gvrgowtham.securopass.data.model.LoginIdType
 import io.github.gvrgowtham.securopass.data.model.VaultCategory
 import io.github.gvrgowtham.securopass.data.model.VaultEntryDecrypted
 import io.github.gvrgowtham.securopass.data.model.VaultEntrySummary
@@ -117,12 +118,22 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
         _activeDecryptedEntry.value = null
     }
 
+    suspend fun quickCopyPassword(id: String, dek: ByteArray) {
+        val entry = container.vaultRepository.getDecryptedEntry(id, dek)
+        if (entry != null) {
+            copySecret("${entry.title} password", entry.password)
+        } else {
+            emitMessage("Password not found")
+        }
+    }
+
     suspend fun saveEntry(
         dek: ByteArray,
         id: String?,
         title: String,
         category: VaultCategory,
         username: String,
+        loginIdType: LoginIdType,
         password: String,
         url: String,
         websiteDomain: String,
@@ -136,6 +147,7 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
             title = title,
             category = category,
             username = username,
+            loginIdType = loginIdType,
             password = password,
             url = url,
             websiteDomain = websiteDomain,
@@ -143,12 +155,16 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
             notes = notes,
             isFavorite = isFavorite
         )
-        val refreshed = container.vaultRepository.getDecryptedEntry(savedId, dek)
-        _activeDecryptedEntry.value = refreshed
-        val backupMsg = if (settings.value.driveConnected) {
-            "Saved & queued encrypted Drive backup"
+        if (id != null) {
+            val refreshed = container.vaultRepository.getDecryptedEntry(savedId, dek)
+            _activeDecryptedEntry.value = refreshed
         } else {
-            "Saved locally (encrypted)"
+            _activeDecryptedEntry.value = null
+        }
+        val backupMsg = if (settings.value.driveConnected) {
+            "Saved · backing up to Drive"
+        } else {
+            "Saved to your device"
         }
         emitMessage(backupMsg)
         return savedId
@@ -163,14 +179,22 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun toggleFavorite(summary: VaultEntrySummary) {
+        toggleFavoriteById(summary.id, !summary.isFavorite)
+    }
+
+    fun toggleFavoriteById(id: String, newFavorite: Boolean) {
         viewModelScope.launch {
             val activeDek = container.sessionManager.getActiveDekCopy()
             try {
                 container.vaultRepository.toggleFavorite(
-                    id = summary.id,
-                    isFavorite = !summary.isFavorite,
+                    id = id,
+                    isFavorite = newFavorite,
                     dek = activeDek
                 )
+                val current = _activeDecryptedEntry.value
+                if (current != null && current.id == id) {
+                    _activeDecryptedEntry.value = current.copy(isFavorite = newFavorite)
+                }
             } finally {
                 VaultCrypto.wipe(activeDek)
             }

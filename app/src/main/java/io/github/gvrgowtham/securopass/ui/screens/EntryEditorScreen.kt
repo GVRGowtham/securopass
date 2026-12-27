@@ -1,5 +1,8 @@
 package io.github.gvrgowtham.securopass.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,35 +10,43 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,17 +54,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.gvrgowtham.securopass.data.model.LoginIdType
 import io.github.gvrgowtham.securopass.data.model.VaultCategory
 import io.github.gvrgowtham.securopass.data.model.VaultEntryDecrypted
 import io.github.gvrgowtham.securopass.security.PasswordGenOptions
 import io.github.gvrgowtham.securopass.security.PasswordGenerator
 import io.github.gvrgowtham.securopass.security.PasswordStrength
 import io.github.gvrgowtham.securopass.ui.EditorPrefill
+import io.github.gvrgowtham.securopass.ui.components.InsetDivider
+import io.github.gvrgowtham.securopass.ui.components.InsetGroupCard
+import io.github.gvrgowtham.securopass.ui.theme.LocalSecuroColors
 import io.github.gvrgowtham.securopass.ui.theme.SecuroAmber
 import io.github.gvrgowtham.securopass.ui.theme.SecuroCrimson
 import io.github.gvrgowtham.securopass.ui.theme.SecuroEmerald
@@ -69,6 +86,7 @@ fun EntryEditorScreen(
         title: String,
         category: VaultCategory,
         username: String,
+        loginIdType: LoginIdType,
         password: String,
         url: String,
         websiteDomain: String,
@@ -77,9 +95,19 @@ fun EntryEditorScreen(
         isFavorite: Boolean
     ) -> Unit
 ) {
+    val initialUsername = existing?.username ?: prefill?.username.orEmpty()
+    val initialLoginType = existing?.loginIdType ?: LoginIdType.inferFromValue(initialUsername)
+    val hasInitialMore = (existing != null && (
+        existing.url.isNotBlank() ||
+            existing.websiteDomain.isNotBlank() ||
+            existing.appPackageName.isNotBlank() ||
+            existing.notes.isNotBlank() ||
+            existing.category != VaultCategory.LOGIN
+        )) || (prefill != null && (prefill.domain.isNotBlank() || prefill.appPackageName.isNotBlank()))
+
     var title by remember { mutableStateOf(existing?.title ?: prefill?.title.orEmpty()) }
-    var category by remember { mutableStateOf(existing?.category ?: VaultCategory.LOGIN) }
-    var username by remember { mutableStateOf(existing?.username ?: prefill?.username.orEmpty()) }
+    var loginIdType by remember { mutableStateOf(initialLoginType) }
+    var username by remember { mutableStateOf(initialUsername) }
     var password by remember { mutableStateOf(existing?.password ?: prefill?.password.orEmpty()) }
     var url by remember {
         mutableStateOf(
@@ -87,26 +115,35 @@ fun EntryEditorScreen(
         )
     }
     var appPackage by remember { mutableStateOf(existing?.appPackageName ?: prefill?.appPackageName.orEmpty()) }
+    var category by remember { mutableStateOf(existing?.category ?: VaultCategory.LOGIN) }
     var notes by remember { mutableStateOf(existing?.notes.orEmpty()) }
-    var isFavorite by remember { mutableStateOf(existing?.isFavorite ?: false) }
+    val isFavorite = existing?.isFavorite ?: false
 
     var showPassword by remember { mutableStateOf(true) }
-    var showGenerator by remember { mutableStateOf(false) }
+    var showGeneratorTuning by remember { mutableStateOf(false) }
+    var showMoreDetails by remember { mutableStateOf(hasInitialMore) }
     var genOptions by remember { mutableStateOf(PasswordGenOptions()) }
 
     val canSave = title.isNotBlank() && password.isNotBlank()
+    val ext = LocalSecuroColors.current
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(if (existing == null) "Add Password" else "Edit Password") },
+                title = {
+                    Text(
+                        text = if (existing == null) "New Password" else "Edit Password",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Cancel")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Cancel")
                     }
                 },
                 actions = {
-                    TextButton(
+                    Button(
                         enabled = canSave,
                         onClick = {
                             onSave(
@@ -114,6 +151,7 @@ fun EntryEditorScreen(
                                 title,
                                 category,
                                 username,
+                                loginIdType,
                                 password,
                                 url,
                                 url,
@@ -121,12 +159,16 @@ fun EntryEditorScreen(
                                 notes,
                                 isFavorite
                             )
-                        }
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.padding(end = 12.dp)
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = null)
                         Text("Save", fontWeight = FontWeight.SemiBold)
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
         }
     ) { innerPadding ->
@@ -134,189 +176,377 @@ fun EntryEditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
-                label = { Text("Title (e.g., GitHub, HDFC Bank)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            // Core 3-field inset group: Name + Optional Login ID + Password
+            InsetGroupCard {
+                CleanField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = "Site or Name",
+                    placeholder = "e.g., HDFC Bank, GitHub, Home Wi-Fi"
+                )
+                InsetDivider()
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(VaultCategory.entries) { item ->
-                    FilterChip(
-                        selected = category == item,
-                        onClick = { category = item },
-                        label = { Text(item.displayName) }
+                // Optional Login ID with 1-tap Email / Phone / Username chips
+                Column(modifier = Modifier.padding(top = 12.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${loginIdType.fieldLabel} (optional)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LoginIdType.entries.forEach { type ->
+                                val selected = loginIdType == type
+                                Surface(
+                                    onClick = { loginIdType = type },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        ext.inputFill
+                                    }
+                                ) {
+                                    Text(
+                                        text = type.chipLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    CleanField(
+                        value = username,
+                        onValueChange = { username = it },
+                        label = null,
+                        placeholder = loginIdType.placeholder,
+                        keyboardType = when (loginIdType) {
+                            LoginIdType.EMAIL -> KeyboardType.Email
+                            LoginIdType.PHONE -> KeyboardType.Phone
+                            LoginIdType.USERNAME -> KeyboardType.Text
+                        }
                     )
+                }
+
+                InsetDivider()
+
+                // Password / PIN field with 1-tap Suggest pill
+                Column {
+                    CleanField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = "Password or PIN",
+                        placeholder = "Enter or suggest a strong password",
+                        isMonospace = true,
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = "Toggle visibility",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            onClick = { password = PasswordGenerator.generate(genOptions) },
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Suggest strong",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = { showGeneratorTuning = !showGeneratorTuning },
+                            shape = RoundedCornerShape(999.dp),
+                            color = ext.inputFill
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = "Customize generator",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "Options",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    if (password.isNotEmpty()) {
+                        PasswordStrengthStrip(
+                            password = password,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showGeneratorTuning) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(ext.inputFill.copy(alpha = 0.6f))
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Length · ${genOptions.length} characters",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                                TextButton(onClick = { password = PasswordGenerator.generate(genOptions) }) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Regenerate")
+                                }
+                            }
+                            Slider(
+                                value = genOptions.length.toFloat(),
+                                onValueChange = {
+                                    genOptions = genOptions.copy(length = it.toInt())
+                                    password = PasswordGenerator.generate(genOptions)
+                                },
+                                valueRange = 8f..40f
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                GenToggle("A-Z", genOptions.includeUppercase) {
+                                    genOptions = genOptions.copy(includeUppercase = it)
+                                    password = PasswordGenerator.generate(genOptions)
+                                }
+                                GenToggle("a-z", genOptions.includeLowercase) {
+                                    genOptions = genOptions.copy(includeLowercase = it)
+                                    password = PasswordGenerator.generate(genOptions)
+                                }
+                                GenToggle("0-9", genOptions.includeDigits) {
+                                    genOptions = genOptions.copy(includeDigits = it)
+                                    password = PasswordGenerator.generate(genOptions)
+                                }
+                                GenToggle("!@#", genOptions.includeSymbols) {
+                                    genOptions = genOptions.copy(includeSymbols = it)
+                                    password = PasswordGenerator.generate(genOptions)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            OutlinedTextField(
-                value = username,
-                onValueChange = { username = it },
-                label = { Text("Username or Email") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            // Progressive disclosure for optional details
+            InsetGroupCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showMoreDetails = !showMoreDetails }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            text = "Website, app, category & notes",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (showMoreDetails) "Optional Autofill & organization fields" else "Tap to add URL, app package, or notes",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = if (showMoreDetails) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text("Password") },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    Row {
-                        IconButton(onClick = { showGenerator = !showGenerator }) {
-                            Icon(Icons.Default.Casino, contentDescription = "Generate password")
-                        }
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = "Toggle visibility"
+                AnimatedVisibility(visible = showMoreDetails) {
+                    Column {
+                        InsetDivider()
+                        CleanField(
+                            value = url,
+                            onValueChange = { url = it },
+                            label = "Website URL (for browser Autofill)",
+                            placeholder = "https://example.com",
+                            keyboardType = KeyboardType.Uri
+                        )
+                        InsetDivider()
+                        CleanField(
+                            value = appPackage,
+                            onValueChange = { appPackage = it },
+                            label = "Android App Package (for app Autofill)",
+                            placeholder = "com.example.app"
+                        )
+                        InsetDivider()
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            Text(
+                                text = "Category",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Spacer(Modifier.height(8.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(VaultCategory.entries) { item ->
+                                    FilterChip(
+                                        selected = category == item,
+                                        onClick = { category = item },
+                                        label = { Text(item.displayName) },
+                                        shape = RoundedCornerShape(999.dp),
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    )
+                                }
+                            }
                         }
+                        InsetDivider()
+                        CleanField(
+                            value = notes,
+                            onValueChange = { notes = it },
+                            label = "Secure Notes",
+                            placeholder = "Recovery codes, security questions, or PIN notes",
+                            singleLine = false
+                        )
                     }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (password.isNotEmpty()) {
-                PasswordStrengthBar(password)
+                }
             }
 
-            if (showGenerator) {
-                PasswordGeneratorCard(
-                    options = genOptions,
-                    onOptionsChange = { updated ->
-                        genOptions = updated
-                        password = PasswordGenerator.generate(updated)
-                    },
-                    onRegenerate = {
-                        password = PasswordGenerator.generate(genOptions)
-                    }
-                )
-            }
-
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text("Website URL / Domain (for browser Autofill)") },
-                placeholder = { Text("https://example.com") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = appPackage,
-                onValueChange = { appPackage = it },
-                label = { Text("Android App Package (optional, for app Autofill)") },
-                placeholder = { Text("com.example.app") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
-                label = { Text("Secure Notes (encrypted)") },
-                minLines = 3,
-                maxLines = 6,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun PasswordStrengthBar(password: String) {
+private fun CleanField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String?,
+    placeholder: String,
+    singleLine: Boolean = true,
+    isMonospace: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingIcon: (@Composable () -> Unit)? = null
+) {
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label?.let { { Text(it, style = MaterialTheme.typography.labelMedium) } },
+        placeholder = { Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)) },
+        singleLine = singleLine,
+        minLines = if (singleLine) 1 else 3,
+        maxLines = if (singleLine) 1 else 6,
+        textStyle = if (isMonospace) {
+            MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace)
+        } else {
+            MaterialTheme.typography.bodyLarge
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        visualTransformation = visualTransformation,
+        trailingIcon = trailingIcon,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedLabelColor = MaterialTheme.colorScheme.primary,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun PasswordStrengthStrip(
+    password: String,
+    modifier: Modifier = Modifier
+) {
     val strength = PasswordGenerator.classifyStrength(password)
-    val bits = PasswordGenerator.estimateEntropyBits(password).toInt()
     val (progress, color) = when (strength) {
         PasswordStrength.WEAK -> 0.25f to SecuroCrimson
-        PasswordStrength.FAIR -> 0.50f to SecuroAmber
-        PasswordStrength.STRONG -> 0.78f to SecuroEmerald
+        PasswordStrength.FAIR -> 0.52f to SecuroAmber
+        PasswordStrength.STRONG -> 0.80f to SecuroEmerald
         PasswordStrength.VERY_STRONG -> 1.0f to SecuroEmerald
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LinearProgressIndicator(
             progress = { progress },
             color = color,
-            modifier = Modifier.fillMaxWidth()
+            trackColor = LocalSecuroColors.current.inputFill,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
         )
         Text(
-            text = "${strength.label} (~$bits bits entropy)",
-            style = MaterialTheme.typography.labelSmall,
+            text = strength.label,
+            style = MaterialTheme.typography.labelMedium,
             color = color
         )
     }
 }
 
 @Composable
-private fun PasswordGeneratorCard(
-    options: PasswordGenOptions,
-    onOptionsChange: (PasswordGenOptions) -> Unit,
-    onRegenerate: () -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Password Generator · ${options.length} chars",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                OutlinedButton(onClick = onRegenerate) {
-                    Icon(Icons.Default.Refresh, contentDescription = null)
-                    Text("Generate")
-                }
-            }
-
-            Slider(
-                value = options.length.toFloat(),
-                onValueChange = { onOptionsChange(options.copy(length = it.toInt())) },
-                valueRange = 8f..48f
-            )
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ToggleOption("A-Z", options.includeUppercase) {
-                    onOptionsChange(options.copy(includeUppercase = it))
-                }
-                ToggleOption("a-z", options.includeLowercase) {
-                    onOptionsChange(options.copy(includeLowercase = it))
-                }
-                ToggleOption("0-9", options.includeDigits) {
-                    onOptionsChange(options.copy(includeDigits = it))
-                }
-                ToggleOption("!@#", options.includeSymbols) {
-                    onOptionsChange(options.copy(includeSymbols = it))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ToggleOption(
+private fun GenToggle(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit

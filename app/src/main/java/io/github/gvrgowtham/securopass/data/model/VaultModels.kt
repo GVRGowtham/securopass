@@ -16,15 +16,45 @@ enum class VaultCategory(val displayName: String) {
     }
 }
 
+enum class LoginIdType(
+    val chipLabel: String,
+    val fieldLabel: String,
+    val placeholder: String
+) {
+    EMAIL("Email", "Email", "name@example.com"),
+    PHONE("Phone", "Phone number", "+91 98765 43210"),
+    USERNAME("Username", "Username", "your_handle");
+
+    companion object {
+        fun fromNameOrNull(name: String?): LoginIdType? =
+            name?.let { n -> entries.firstOrNull { it.name.equals(n, ignoreCase = true) } }
+
+        /**
+         * Infers the most natural identifier type for legacy entries or Autofill-saved logins.
+         */
+        fun inferFromValue(value: String): LoginIdType {
+            val trimmed = value.trim()
+            if (trimmed.isEmpty()) return EMAIL
+            if (trimmed.contains("@") && trimmed.contains(".")) return EMAIL
+            val digitsOnly = trimmed.filter { it.isDigit() }
+            val allowedPhoneChars = trimmed.all { it.isDigit() || it in setOf('+', '-', ' ', '(', ')') }
+            if (allowedPhoneChars && digitsOnly.length in 7..15) return PHONE
+            return USERNAME
+        }
+    }
+}
+
 /**
  * Sensitive fields stored strictly as AES-256-GCM ciphertext inside Room and Drive backups.
+ * [loginIdType] defaults to empty string for full backward compatibility with earlier blobs.
  */
 @Serializable
 data class VaultSecretPayload(
     val username: String = "",
     val password: String = "",
     val url: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val loginIdType: String = ""
 )
 
 /**
@@ -52,6 +82,7 @@ data class VaultEntryDecrypted(
     val websiteDomain: String,
     val appPackageName: String,
     val username: String,
+    val loginIdType: LoginIdType = LoginIdType.inferFromValue(username),
     val password: String,
     val url: String,
     val notes: String,
