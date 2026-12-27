@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -62,6 +64,7 @@ import io.github.gvrgowtham.securopass.ui.screens.EntryDetailSheet
 import io.github.gvrgowtham.securopass.ui.screens.EntryEditorScreen
 import io.github.gvrgowtham.securopass.ui.screens.PendingCsvImportUi
 import io.github.gvrgowtham.securopass.ui.screens.SettingsScreen
+import io.github.gvrgowtham.securopass.ui.screens.VaultHealthScreen
 import io.github.gvrgowtham.securopass.ui.screens.VaultListScreen
 import io.github.gvrgowtham.securopass.ui.theme.SecuroPassTheme
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +74,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class MainTab { PASSWORDS, SETTINGS }
+private enum class MainTab { PASSWORDS, HEALTH, SETTINGS }
 private enum class PendingDriveAction { CONNECT, BACKUP, RESTORE, REPLACE_CLOUD, DELETE_CLOUD }
 
 class MainActivity : FragmentActivity() {
@@ -101,6 +104,7 @@ class MainActivity : FragmentActivity() {
                 val settings by vm.settings.collectAsStateWithLifecycle()
                 val sessionState by vm.sessionState.collectAsStateWithLifecycle()
                 val activeEntry by vm.activeDecryptedEntry.collectAsStateWithLifecycle()
+                val healthReport by vm.healthReport.collectAsStateWithLifecycle()
                 val e2eeStatus by vm.e2eeStatus.collectAsStateWithLifecycle()
                 val transferKeyPayload by vm.transferKeyPayload.collectAsStateWithLifecycle()
                 val driveKeyMismatchPending by vm.driveKeyMismatchPending.collectAsStateWithLifecycle()
@@ -277,6 +281,9 @@ class MainActivity : FragmentActivity() {
                         prefill = if (!editingExisting) pendingAutofillPrefill else null,
                         onBack = {
                             pendingAutofillPrefill = null
+                            if (selectedTab == MainTab.HEALTH) {
+                                vm.clearActiveDecryptedEntry()
+                            }
                             showEditor = false
                         },
                         onSave = { id, title, category, username, loginIdType, password, url, domain, pkg, notes, fav ->
@@ -300,6 +307,9 @@ class MainActivity : FragmentActivity() {
                                         notes = notes,
                                         isFavorite = fav
                                     )
+                                    if (selectedTab == MainTab.HEALTH) {
+                                        vm.clearActiveDecryptedEntry()
+                                    }
                                     pendingAutofillPrefill = null
                                     showEditor = false
                                 },
@@ -342,6 +352,22 @@ class MainActivity : FragmentActivity() {
                                         )
                                     },
                                     label = { Text("Passwords") },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                    )
+                                )
+                                NavigationBarItem(
+                                    selected = selectedTab == MainTab.HEALTH,
+                                    onClick = { selectedTab = MainTab.HEALTH },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selectedTab == MainTab.HEALTH) Icons.Rounded.HealthAndSafety else Icons.Outlined.HealthAndSafety,
+                                            contentDescription = "Health"
+                                        )
+                                    },
+                                    label = { Text("Health") },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = MaterialTheme.colorScheme.primary,
                                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -415,6 +441,50 @@ class MainActivity : FragmentActivity() {
                                     onLockNow = vm::lockNow,
                                     onOpenSettings = { selectedTab = MainTab.SETTINGS },
                                     onEnableAutofill = ::openSystemAutofillSettings
+                                )
+
+                                MainTab.HEALTH -> VaultHealthScreen(
+                                    totalEntryCount = totalEntryCount,
+                                    report = healthReport,
+                                    sessionState = sessionState,
+                                    onRunHealthCheck = {
+                                        container.keyCoordinator.requireUnlockedDek(
+                                            activity = this@MainActivity,
+                                            scope = scope,
+                                            title = "Run Password Health Check",
+                                            subtitle = "Verify fingerprint to audit passwords locally",
+                                            onUnlocked = { dek ->
+                                                vm.runHealthCheck(dek)
+                                            },
+                                            onError = { vm.emitMessage(it) }
+                                        )
+                                    },
+                                    onFixEntryClick = { entryId, entryTitle ->
+                                        container.keyCoordinator.requireUnlockedDek(
+                                            activity = this@MainActivity,
+                                            scope = scope,
+                                            title = "Update $entryTitle",
+                                            subtitle = "Verify fingerprint to edit this password",
+                                            onUnlocked = { dek ->
+                                                val decrypted = vm.loadDecryptedEntry(entryId, dek)
+                                                if (decrypted != null) {
+                                                    editingExisting = true
+                                                    pendingAutofillPrefill = null
+                                                    showEditor = true
+                                                } else {
+                                                    vm.emitMessage("Entry no longer exists")
+                                                }
+                                            },
+                                            onError = { vm.emitMessage(it) }
+                                        )
+                                    },
+                                    onAddClick = {
+                                        selectedTab = MainTab.PASSWORDS
+                                        editingExisting = false
+                                        pendingAutofillPrefill = null
+                                        showEditor = true
+                                    },
+                                    onLockNow = vm::lockNow
                                 )
 
                                 MainTab.SETTINGS -> SettingsScreen(

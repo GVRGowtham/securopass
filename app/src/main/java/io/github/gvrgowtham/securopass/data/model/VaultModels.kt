@@ -45,8 +45,74 @@ enum class LoginIdType(
 }
 
 /**
+ * Previous password snapshot stored strictly inside the encrypted [VaultSecretPayload].
+ */
+@Serializable
+data class PasswordHistoryEntry(
+    val password: String,
+    val changedAtEpochMs: Long
+)
+
+object PasswordHistoryPolicy {
+    const val MAX_HISTORY_ENTRIES = 5
+
+    data class PasswordChangeResult(
+        val passwordChangedAtEpochMs: Long,
+        val history: List<PasswordHistoryEntry>
+    )
+
+    /**
+     * Records [previousPassword] into history only when the password actually changed,
+     * preserving the existing [previousChangedAtEpochMs] when only metadata (title/notes/URL)
+     * was edited.
+     */
+    fun applyChange(
+        previousPassword: String?,
+        newPassword: String,
+        previousHistory: List<PasswordHistoryEntry>,
+        previousChangedAtEpochMs: Long,
+        fallbackChangedAtEpochMs: Long,
+        nowEpochMs: Long,
+        maxEntries: Int = MAX_HISTORY_ENTRIES
+    ): PasswordChangeResult {
+        if (previousPassword == null) {
+            return PasswordChangeResult(
+                passwordChangedAtEpochMs = nowEpochMs,
+                history = previousHistory.take(maxEntries)
+            )
+        }
+        if (previousPassword == newPassword) {
+            val effectiveChangedAt = if (previousChangedAtEpochMs > 0L) {
+                previousChangedAtEpochMs
+            } else {
+                fallbackChangedAtEpochMs
+            }
+            return PasswordChangeResult(
+                passwordChangedAtEpochMs = effectiveChangedAt,
+                history = previousHistory.take(maxEntries)
+            )
+        }
+        val updatedHistory = buildList {
+            if (previousPassword.isNotBlank()) {
+                add(PasswordHistoryEntry(password = previousPassword, changedAtEpochMs = nowEpochMs))
+            }
+            for (item in previousHistory) {
+                if (size >= maxEntries) break
+                if (item.password.isNotBlank() && (isEmpty() || last().password != item.password)) {
+                    add(item)
+                }
+            }
+        }
+        return PasswordChangeResult(
+            passwordChangedAtEpochMs = nowEpochMs,
+            history = updatedHistory
+        )
+    }
+}
+
+/**
  * Sensitive fields stored strictly as AES-256-GCM ciphertext inside Room and Drive backups.
- * [loginIdType] defaults to empty string for full backward compatibility with earlier blobs.
+ * Optional fields default to empty/0 for full backward compatibility with earlier blobs.
  */
 @Serializable
 data class VaultSecretPayload(
@@ -54,7 +120,9 @@ data class VaultSecretPayload(
     val password: String = "",
     val url: String = "",
     val notes: String = "",
-    val loginIdType: String = ""
+    val loginIdType: String = "",
+    val passwordChangedAtEpochMs: Long = 0L,
+    val passwordHistory: List<PasswordHistoryEntry> = emptyList()
 )
 
 /**
@@ -88,7 +156,9 @@ data class VaultEntryDecrypted(
     val notes: String,
     val isFavorite: Boolean,
     val createdAtEpochMs: Long,
-    val updatedAtEpochMs: Long
+    val updatedAtEpochMs: Long,
+    val passwordChangedAtEpochMs: Long = updatedAtEpochMs,
+    val passwordHistory: List<PasswordHistoryEntry> = emptyList()
 )
 
 /**

@@ -3,6 +3,18 @@ package io.github.gvrgowtham.securopass.security
 import java.security.SecureRandom
 import kotlin.math.log2
 
+enum class GeneratorMode(val label: String) {
+    RANDOM("Random"),
+    PASSPHRASE("Passphrase")
+}
+
+enum class PassphraseSeparator(val label: String, val value: String) {
+    HYPHEN("-", "-"),
+    DOT(".", "."),
+    UNDERSCORE("_", "_"),
+    SPACE("Space", " ")
+}
+
 data class PasswordGenOptions(
     val length: Int = 20,
     val includeUppercase: Boolean = true,
@@ -10,6 +22,13 @@ data class PasswordGenOptions(
     val includeDigits: Boolean = true,
     val includeSymbols: Boolean = true,
     val excludeAmbiguous: Boolean = false
+)
+
+data class PassphraseGenOptions(
+    val wordCount: Int = 4,
+    val separator: PassphraseSeparator = PassphraseSeparator.HYPHEN,
+    val capitalize: Boolean = false,
+    val includeNumber: Boolean = true
 )
 
 enum class PasswordStrength(val label: String) {
@@ -69,6 +88,35 @@ object PasswordGenerator {
         return String(chars)
     }
 
+    /**
+     * Generates a Diceware-style memorable passphrase using [SecureRandom] draws from the
+     * offline [PassphraseWordList] dictionary.
+     */
+    fun generatePassphrase(options: PassphraseGenOptions = PassphraseGenOptions()): String {
+        val count = options.wordCount.coerceIn(3, 6)
+        val dictionary = PassphraseWordList.words
+        val parts = MutableList(count) {
+            val word = dictionary[random.nextInt(dictionary.size)]
+            if (options.capitalize) {
+                word.replaceFirstChar { it.uppercaseChar() }
+            } else {
+                word
+            }
+        }
+        if (options.includeNumber) {
+            val suffix = 10 + random.nextInt(90) // 10..99
+            parts += suffix.toString()
+        }
+        return parts.joinToString(options.separator.value)
+    }
+
+    fun estimatePassphraseEntropyBits(options: PassphraseGenOptions): Double {
+        val count = options.wordCount.coerceIn(3, 6)
+        val wordBits = count * log2(PassphraseWordList.words.size.toDouble())
+        val numberBits = if (options.includeNumber) log2(90.0) else 0.0
+        return wordBits + numberBits
+    }
+
     fun estimateEntropyBits(password: String): Double {
         if (password.isEmpty()) return 0.0
         var alphabetSize = 0
@@ -77,7 +125,15 @@ object PasswordGenerator {
         if (password.any { it.isDigit() }) alphabetSize += 10
         if (password.any { !it.isLetterOrDigit() }) alphabetSize += 32
         if (alphabetSize == 0) return 0.0
-        return password.length * log2(alphabetSize.toDouble())
+
+        val rawBits = password.length * log2(alphabetSize.toDouble())
+        // Penalize severely repetitive passwords (e.g. "aaaaaaaaaaaa", "1212121212")
+        val uniqueChars = password.toSet().size
+        return when {
+            uniqueChars <= 2 -> rawBits * 0.25
+            uniqueChars <= 4 && password.length >= 8 -> rawBits * 0.45
+            else -> rawBits
+        }
     }
 
     fun classifyStrength(password: String): PasswordStrength {

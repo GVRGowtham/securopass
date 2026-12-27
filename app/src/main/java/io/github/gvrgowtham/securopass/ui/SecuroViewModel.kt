@@ -19,6 +19,7 @@ import io.github.gvrgowtham.securopass.data.transfer.CsvImportSummary
 import io.github.gvrgowtham.securopass.security.TransferKeyQrCodec
 import io.github.gvrgowtham.securopass.security.UnlockSessionState
 import io.github.gvrgowtham.securopass.security.VaultCrypto
+import io.github.gvrgowtham.securopass.security.VaultHealthReport
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -82,6 +83,9 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
     private val _activeDecryptedEntry = MutableStateFlow<VaultEntryDecrypted?>(null)
     val activeDecryptedEntry: StateFlow<VaultEntryDecrypted?> = _activeDecryptedEntry.asStateFlow()
 
+    private val _healthReport = MutableStateFlow<VaultHealthReport?>(null)
+    val healthReport: StateFlow<VaultHealthReport?> = _healthReport.asStateFlow()
+
     private val _e2eeStatus = MutableStateFlow(E2eeKeyBackupStatus.UNAVAILABLE)
     val e2eeStatus: StateFlow<E2eeKeyBackupStatus> = _e2eeStatus.asStateFlow()
 
@@ -96,11 +100,12 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
 
     init {
         refreshE2eeStatus()
-        // Automatically scrub any decrypted credential from UI state as soon as the session locks
+        // Automatically scrub any decrypted credential or audit report as soon as the session locks
         viewModelScope.launch {
             sessionState.collect { state ->
                 if (state is UnlockSessionState.Locked) {
                     _activeDecryptedEntry.value = null
+                    _healthReport.value = null
                     _transferKeyPayload.value = null
                 }
             }
@@ -119,6 +124,12 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _e2eeStatus.value = container.blockStoreKeyBackup.checkE2eeStatus()
         }
+    }
+
+    suspend fun runHealthCheck(dek: ByteArray): VaultHealthReport {
+        val report = container.vaultRepository.analyzeVaultHealth(dek)
+        _healthReport.value = report
+        return report
     }
 
     suspend fun loadDecryptedEntry(id: String, dek: ByteArray): VaultEntryDecrypted? {
@@ -174,6 +185,9 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
         } else {
             _activeDecryptedEntry.value = null
         }
+        if (_healthReport.value != null) {
+            _healthReport.value = container.vaultRepository.analyzeVaultHealth(dek)
+        }
         val backupMsg = if (settings.value.driveConnected) {
             "Saved · backing up to Drive"
         } else {
@@ -187,6 +201,9 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
         container.vaultRepository.deleteEntry(id, dek)
         if (_activeDecryptedEntry.value?.id == id) {
             _activeDecryptedEntry.value = null
+        }
+        if (_healthReport.value != null) {
+            _healthReport.value = container.vaultRepository.analyzeVaultHealth(dek)
         }
         emitMessage("Password deleted")
     }
@@ -223,6 +240,7 @@ class SecuroViewModel(private val container: AppContainer) : ViewModel() {
     fun lockNow() {
         container.sessionManager.lockNow()
         _activeDecryptedEntry.value = null
+        _healthReport.value = null
         _transferKeyPayload.value = null
         emitMessage("Vault locked")
     }

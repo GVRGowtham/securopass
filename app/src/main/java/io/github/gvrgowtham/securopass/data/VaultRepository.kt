@@ -6,6 +6,7 @@ import io.github.gvrgowtham.securopass.data.local.DriveSyncState
 import io.github.gvrgowtham.securopass.data.local.VaultEntryDao
 import io.github.gvrgowtham.securopass.data.local.VaultEntryEntity
 import io.github.gvrgowtham.securopass.data.model.LoginIdType
+import io.github.gvrgowtham.securopass.data.model.PasswordHistoryPolicy
 import io.github.gvrgowtham.securopass.data.model.VaultBackupSnapshot
 import io.github.gvrgowtham.securopass.data.model.VaultCategory
 import io.github.gvrgowtham.securopass.data.model.VaultEntryDecrypted
@@ -22,6 +23,8 @@ import io.github.gvrgowtham.securopass.data.transfer.CsvImportSummary
 import io.github.gvrgowtham.securopass.data.transfer.PasswordCsvCodec
 import io.github.gvrgowtham.securopass.security.OpaqueVaultCodec
 import io.github.gvrgowtham.securopass.security.VaultCrypto
+import io.github.gvrgowtham.securopass.security.VaultHealthAnalyzer
+import io.github.gvrgowtham.securopass.security.VaultHealthReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -85,14 +88,26 @@ class VaultRepository(
         val now = System.currentTimeMillis()
         val entryId = id ?: UUID.randomUUID().toString()
         val existing = id?.let { dao.getById(it) }
+        val existingDecrypted = existing?.let { runCatching { decryptEntity(it, dek) }.getOrNull() }
         val normalizedDomain = normalizeDomain(websiteDomain.ifBlank { url })
+
+        val historyResult = PasswordHistoryPolicy.applyChange(
+            previousPassword = existingDecrypted?.password,
+            newPassword = password,
+            previousHistory = existingDecrypted?.passwordHistory.orEmpty(),
+            previousChangedAtEpochMs = existingDecrypted?.passwordChangedAtEpochMs ?: 0L,
+            fallbackChangedAtEpochMs = existing?.updatedAtEpochMs ?: now,
+            nowEpochMs = now
+        )
 
         val payload = VaultSecretPayload(
             username = username.trim(),
             password = password,
             url = url.trim(),
             notes = notes.trim(),
-            loginIdType = if (username.isBlank()) "" else loginIdType.name
+            loginIdType = if (username.isBlank()) "" else loginIdType.name,
+            passwordChangedAtEpochMs = historyResult.passwordChangedAtEpochMs,
+            passwordHistory = historyResult.history
         )
         val payloadBytes = json.encodeToString(payload).toByteArray(Charsets.UTF_8)
         val encryptedPayload = try {
@@ -147,11 +162,13 @@ class VaultRepository(
         val now = System.currentTimeMillis()
         val existingEntities = dao.getActiveEntries()
         val existingByKey = LinkedHashMap<String, VaultEntryEntity>(existingEntities.size)
+        val existingDecryptedById = HashMap<String, VaultEntryDecrypted>(existingEntities.size)
         val preexistingIds = HashSet<String>(existingEntities.size)
 
         for (entity in existingEntities) {
             preexistingIds += entity.id
             val decrypted = runCatching { decryptEntity(entity, dek) }.getOrNull() ?: continue
+            existingDecryptedById[entity.id] = decrypted
             val key = PasswordCsvCodec.duplicateKey(
                 title = decrypted.title,
                 websiteDomain = decrypted.websiteDomain,
@@ -180,12 +197,24 @@ class VaultRepository(
             }
 
             val entryId = existing?.id ?: UUID.randomUUID().toString()
+            val prevDecrypted = existing?.let { existingDecryptedById[it.id] }
+            val historyResult = PasswordHistoryPolicy.applyChange(
+                previousPassword = prevDecrypted?.password,
+                newPassword = row.password,
+                previousHistory = prevDecrypted?.passwordHistory.orEmpty(),
+                previousChangedAtEpochMs = prevDecrypted?.passwordChangedAtEpochMs ?: 0L,
+                fallbackChangedAtEpochMs = existing?.updatedAtEpochMs ?: now,
+                nowEpochMs = now
+            )
+
             val payload = VaultSecretPayload(
                 username = row.username.trim(),
                 password = row.password,
                 url = row.url.trim(),
                 notes = row.notes.trim(),
-                loginIdType = if (row.username.isBlank()) "" else row.loginIdType.name
+                loginIdType = if (row.username.isBlank()) "" else row.loginIdType.name,
+                passwordChangedAtEpochMs = historyResult.passwordChangedAtEpochMs,
+                passwordHistory = historyResult.history
             )
             val payloadBytes = json.encodeToString(payload).toByteArray(Charsets.UTF_8)
             val encryptedPayload = try {
@@ -231,6 +260,20 @@ class VaultRepository(
             overwritten = overwrittenExistingIds.size,
             skippedDuplicates = skipped
         )
+    }
+
+    /**
+     * Runs a 100% offline password health audit (weak, reused, and old passwords) over all active
+     * vault entries transiently in memory and returns a password-free [VaultHealthReport].
+     */
+    suspend fun analyzeVaultHealth(
+        dek: ByteArray,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): VaultHealthReport = withContext(Dispatchers.IO) {
+        val decrypted = dao.getActiveEntries().mapNotNull { entity ->
+            runCatching { decryptEntity(entity, dek) }.getOrNull()
+        }
+        VaultHealthAnalyzer.analyze(decrypted, nowEpochMs)
     }
 
     /**
@@ -412,6 +455,11 @@ class VaultRepository(
         }
         val resolvedLoginType = LoginIdType.fromNameOrNull(payload.loginIdType)
             ?: LoginIdType.inferFromValue(payload.username)
+        val effectiveChangedAt = if (payload.passwordChangedAtEpochMs > 0L) {
+            payload.passwordChangedAtEpochMs
+        } else {
+            entity.updatedAtEpochMs
+        }
         return VaultEntryDecrypted(
             id = entity.id,
             title = entity.title,
@@ -425,7 +473,9 @@ class VaultRepository(
             notes = payload.notes,
             isFavorite = entity.isFavorite,
             createdAtEpochMs = entity.createdAtEpochMs,
-            updatedAtEpochMs = entity.updatedAtEpochMs
+            updatedAtEpochMs = entity.updatedAtEpochMs,
+            passwordChangedAtEpochMs = effectiveChangedAt,
+            passwordHistory = payload.passwordHistory
         )
     }
 

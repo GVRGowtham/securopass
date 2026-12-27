@@ -64,6 +64,9 @@ import androidx.compose.ui.unit.dp
 import io.github.gvrgowtham.securopass.data.model.LoginIdType
 import io.github.gvrgowtham.securopass.data.model.VaultCategory
 import io.github.gvrgowtham.securopass.data.model.VaultEntryDecrypted
+import io.github.gvrgowtham.securopass.security.GeneratorMode
+import io.github.gvrgowtham.securopass.security.PassphraseGenOptions
+import io.github.gvrgowtham.securopass.security.PassphraseSeparator
 import io.github.gvrgowtham.securopass.security.PasswordGenOptions
 import io.github.gvrgowtham.securopass.security.PasswordGenerator
 import io.github.gvrgowtham.securopass.security.PasswordStrength
@@ -122,7 +125,14 @@ fun EntryEditorScreen(
     var showPassword by remember { mutableStateOf(true) }
     var showGeneratorTuning by remember { mutableStateOf(false) }
     var showMoreDetails by remember { mutableStateOf(hasInitialMore) }
+    var generatorMode by remember { mutableStateOf(GeneratorMode.RANDOM) }
     var genOptions by remember { mutableStateOf(PasswordGenOptions()) }
+    var passphraseOptions by remember { mutableStateOf(PassphraseGenOptions()) }
+
+    fun generateCurrent(): String = when (generatorMode) {
+        GeneratorMode.RANDOM -> PasswordGenerator.generate(genOptions)
+        GeneratorMode.PASSPHRASE -> PasswordGenerator.generatePassphrase(passphraseOptions)
+    }
 
     val canSave = title.isNotBlank() && password.isNotBlank()
     val ext = LocalSecuroColors.current
@@ -276,9 +286,16 @@ fun EntryEditorScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Surface(
-                            onClick = { password = PasswordGenerator.generate(genOptions) },
+                            onClick = {
+                                generatorMode = GeneratorMode.RANDOM
+                                password = PasswordGenerator.generate(genOptions)
+                            },
                             shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
+                            color = if (generatorMode == GeneratorMode.RANDOM) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                ext.inputFill
+                            }
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -287,23 +304,60 @@ fun EntryEditorScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.AutoAwesome,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = if (generatorMode == GeneratorMode.RANDOM) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                     modifier = Modifier.size(15.dp)
                                 )
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(5.dp))
                                 Text(
-                                    text = "Suggest strong",
+                                    text = "Random",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = if (generatorMode == GeneratorMode.RANDOM) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
                                 )
                             }
                         }
 
                         Surface(
+                            onClick = {
+                                generatorMode = GeneratorMode.PASSPHRASE
+                                password = PasswordGenerator.generatePassphrase(passphraseOptions)
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (generatorMode == GeneratorMode.PASSPHRASE) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                ext.inputFill
+                            }
+                        ) {
+                            Text(
+                                text = "Passphrase",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (generatorMode == GeneratorMode.PASSPHRASE) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+
+                        Surface(
                             onClick = { showGeneratorTuning = !showGeneratorTuning },
                             shape = RoundedCornerShape(999.dp),
-                            color = ext.inputFill
+                            color = if (showGeneratorTuning) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                ext.inputFill
+                            }
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -338,50 +392,169 @@ fun EntryEditorScreen(
                                 .fillMaxWidth()
                                 .background(ext.inputFill.copy(alpha = 0.6f))
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            // Mode segmented toggle inside Options
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "Length · ${genOptions.length} characters",
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                                TextButton(onClick = { password = PasswordGenerator.generate(genOptions) }) {
-                                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Regenerate")
+                                GeneratorMode.entries.forEach { mode ->
+                                    val selected = generatorMode == mode
+                                    Surface(
+                                        onClick = {
+                                            generatorMode = mode
+                                            password = when (mode) {
+                                                GeneratorMode.RANDOM -> PasswordGenerator.generate(genOptions)
+                                                GeneratorMode.PASSPHRASE -> PasswordGenerator.generatePassphrase(passphraseOptions)
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surface
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = mode.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        )
+                                    }
                                 }
                             }
-                            Slider(
-                                value = genOptions.length.toFloat(),
-                                onValueChange = {
-                                    genOptions = genOptions.copy(length = it.toInt())
-                                    password = PasswordGenerator.generate(genOptions)
-                                },
-                                valueRange = 8f..40f
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                GenToggle("A-Z", genOptions.includeUppercase) {
-                                    genOptions = genOptions.copy(includeUppercase = it)
-                                    password = PasswordGenerator.generate(genOptions)
+
+                            if (generatorMode == GeneratorMode.RANDOM) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Length · ${genOptions.length} characters",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                    TextButton(onClick = { password = generateCurrent() }) {
+                                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Regenerate")
+                                    }
                                 }
-                                GenToggle("a-z", genOptions.includeLowercase) {
-                                    genOptions = genOptions.copy(includeLowercase = it)
-                                    password = PasswordGenerator.generate(genOptions)
+                                Slider(
+                                    value = genOptions.length.toFloat(),
+                                    onValueChange = {
+                                        genOptions = genOptions.copy(length = it.toInt())
+                                        password = PasswordGenerator.generate(genOptions)
+                                    },
+                                    valueRange = 8f..40f
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    GenToggle("A-Z", genOptions.includeUppercase) {
+                                        genOptions = genOptions.copy(includeUppercase = it)
+                                        password = PasswordGenerator.generate(genOptions)
+                                    }
+                                    GenToggle("a-z", genOptions.includeLowercase) {
+                                        genOptions = genOptions.copy(includeLowercase = it)
+                                        password = PasswordGenerator.generate(genOptions)
+                                    }
+                                    GenToggle("0-9", genOptions.includeDigits) {
+                                        genOptions = genOptions.copy(includeDigits = it)
+                                        password = PasswordGenerator.generate(genOptions)
+                                    }
+                                    GenToggle("!@#", genOptions.includeSymbols) {
+                                        genOptions = genOptions.copy(includeSymbols = it)
+                                        password = PasswordGenerator.generate(genOptions)
+                                    }
                                 }
-                                GenToggle("0-9", genOptions.includeDigits) {
-                                    genOptions = genOptions.copy(includeDigits = it)
-                                    password = PasswordGenerator.generate(genOptions)
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Words · ${passphraseOptions.wordCount} words",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                    TextButton(onClick = { password = generateCurrent() }) {
+                                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Regenerate")
+                                    }
                                 }
-                                GenToggle("!@#", genOptions.includeSymbols) {
-                                    genOptions = genOptions.copy(includeSymbols = it)
-                                    password = PasswordGenerator.generate(genOptions)
+                                Slider(
+                                    value = passphraseOptions.wordCount.toFloat(),
+                                    onValueChange = {
+                                        passphraseOptions = passphraseOptions.copy(wordCount = it.toInt())
+                                        password = PasswordGenerator.generatePassphrase(passphraseOptions)
+                                    },
+                                    valueRange = 3f..6f,
+                                    steps = 2
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Separator",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        PassphraseSeparator.entries.forEach { sep ->
+                                            val selected = passphraseOptions.separator == sep
+                                            Surface(
+                                                onClick = {
+                                                    passphraseOptions = passphraseOptions.copy(separator = sep)
+                                                    password = PasswordGenerator.generatePassphrase(passphraseOptions)
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.surface
+                                                }
+                                            ) {
+                                                Text(
+                                                    text = sep.label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = if (selected) {
+                                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    GenToggle("Capitalize", passphraseOptions.capitalize) {
+                                        passphraseOptions = passphraseOptions.copy(capitalize = it)
+                                        password = PasswordGenerator.generatePassphrase(passphraseOptions)
+                                    }
+                                    GenToggle("Include number", passphraseOptions.includeNumber) {
+                                        passphraseOptions = passphraseOptions.copy(includeNumber = it)
+                                        password = PasswordGenerator.generatePassphrase(passphraseOptions)
+                                    }
                                 }
                             }
                         }
