@@ -40,6 +40,10 @@ keystore.properties
 # Google OAuth / Firebase local configs
 google-services.json
 
+# Marketing media build caches (reproducible scripts & final assets remain tracked)
+marketing/.cache/
+marketing/tmp/
+
 # OS files
 .DS_Store
 Thumbs.db

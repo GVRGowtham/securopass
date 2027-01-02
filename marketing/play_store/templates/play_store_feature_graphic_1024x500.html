@@ -1,0 +1,178 @@
+<!DOCTYPE html><html><head><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+.mono { font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace; }
+
+body {
+  width: 1024px; height: 500px;
+  background: radial-gradient(circle at 76% 42%, #13544D 0%, #0D2E2A 46%, #081210 100%);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 44px 0 50px;
+  position: relative;
+  color: #FFFFFF;
+}
+.left { width: 500px; z-index: 2; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 14px; border-radius: 999px;
+  background: rgba(45, 212, 191, 0.14);
+  border: 1px solid rgba(45, 212, 191, 0.36);
+  color: #99F6E4; font-size: 11.5px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  margin-bottom: 22px;
+}
+.brand-row {
+  display: flex; align-items: center; gap: 18px; margin-bottom: 18px;
+}
+.icon-box {
+  width: 78px; height: 78px; border-radius: 20px;
+  background: radial-gradient(circle at 35% 30%, #16685E 0%, #0F4C45 65%, #092F2B 100%);
+  padding: 10px; flex-shrink: 0;
+  border: 1.5px solid rgba(209, 250, 229, 0.22);
+  box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+}
+.brand-title {
+  font-size: 54px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.02;
+}
+.desc {
+  font-size: 19px; line-height: 1.48; color: rgba(241, 245, 243, 0.84);
+  margin-bottom: 24px; max-width: 470px;
+}
+.pills {
+  display: flex; flex-wrap: wrap; gap: 9px;
+}
+.pill {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #E6F4F1; font-size: 12.5px; font-weight: 600;
+  padding: 7px 13px; border-radius: 999px;
+}
+.phones {
+  position: relative; width: 430px; height: 430px;
+  display: flex; align-items: center; justify-content: center;
+}
+.p-left { position: absolute; left: -8px; top: 30px; transform: rotate(-6deg) scale(0.88); z-index: 1; }
+.p-right { position: absolute; right: -8px; top: 34px; transform: rotate(6deg) scale(0.88); z-index: 1; }
+.p-center { position: relative; z-index: 3; transform: translateY(8px); }
+</style></head><body>
+  <div class="left">
+    <div class="eyebrow">🛡 OFFLINE-FIRST · OPEN SOURCE · ZERO SERVERS</div>
+    <div class="brand-row">
+      <div class="icon-box"><svg viewBox="0 0 108 108" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <path d="M54 14 L84 25 V52 C84 72 71 88 54 94 C37 88 24 72 24 52 V25 Z" fill="#FFFFFF"/>
+  <path d="M54 22 L76 30.5 V52 C76 67.5 66 80 54 85.2 C42 80 32 67.5 32 52 V30.5 Z" fill="#0F4C45"/>
+  <circle cx="54" cy="48" r="7.5" fill="#D1FAE5"/>
+  <path d="M50 53 H58 L60 70 H48 Z" fill="#D1FAE5"/>
+</svg></div>
+      <div class="brand-title">SecuroPass</div>
+    </div>
+    <p class="desc">
+      Fingerprint-locked Android password vault with opaque Google Drive backup, native Autofill &amp; offline CSV migration.
+    </p>
+    <div class="pills">
+      <span class="pill">🔒 AES-256-GCM</span>
+      <span class="pill">☁ Drive appData</span>
+      <span class="pill">✦ Autofill</span>
+      <span class="pill">⇄ CSV Import</span>
+    </div>
+  </div>
+  <div class="phones">
+    <div class="p-left">
+    <div style="width:196px;height:392px;background:#111413;border-radius:28px;padding:7px;border:1.5px solid rgba(255,255,255,0.18);box-shadow:0 24px 48px rgba(0,0,0,0.55);display:flex;">
+      <div style="flex:1;background:#F6F7F5;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;">
+        <div style="width:44px;height:10px;background:#111413;border-radius:999px;margin:7px auto 5px;"></div>
+        
+<div style="padding:4px 12px 6px;display:flex;justify-content:space-between;align-items:center;">
+  <span style="font-size:14px;font-weight:800;color:#111413;">Passwords</span>
+  <span style="font-size:8px;font-weight:700;color:#15803D;background:#E6F6EC;padding:2px 6px;border-radius:999px;">● Backed up</span>
+</div>
+<div style="margin:0 10px 8px;background:#EEF0EC;border-radius:999px;padding:5px 9px;font-size:9px;color:#6C7571;">🔍 Search passwords</div>
+<div style="margin:0 10px 8px;background:#FFFFFF;border:1px solid #E6E8E4;border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:7px;">
+  <div style="display:flex;align-items:center;gap:7px;"><div style="width:22px;height:22px;border-radius:50%;background:#E6F4F1;color:#0F766E;display:grid;place-items:center;font-size:10px;font-weight:700;">H</div><div><div style="font-size:10px;font-weight:700;color:#111413;">HDFC Bank</div><div style="font-size:8px;color:#5A625F;">hdfcbank.com</div></div></div>
+  <div style="height:1px;background:#ECEEEB;"></div>
+  <div style="display:flex;align-items:center;gap:7px;"><div style="width:22px;height:22px;border-radius:50%;background:#EAF2FA;color:#1D4ED8;display:grid;place-items:center;font-size:10px;font-weight:700;">G</div><div><div style="font-size:10px;font-weight:700;color:#111413;">GitHub</div><div style="font-size:8px;color:#5A625F;">github.com</div></div></div>
+  <div style="height:1px;background:#ECEEEB;"></div>
+  <div style="display:flex;align-items:center;gap:7px;"><div style="width:22px;height:22px;border-radius:50%;background:#F3EFE6;color:#92400E;display:grid;place-items:center;font-size:10px;font-weight:700;">J</div><div><div style="font-size:10px;font-weight:700;color:#111413;">JioFiber Wi-Fi</div><div style="font-size:8px;color:#5A625F;">Wi-Fi</div></div></div>
+</div>
+<div style="margin:0 10px;background:#FFFFFF;border:1px solid #E6E8E4;border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:7px;">
+  <div style="display:flex;align-items:center;gap:7px;"><div style="width:22px;height:22px;border-radius:50%;background:#FCE7F3;color:#9D174D;display:grid;place-items:center;font-size:10px;font-weight:700;">A</div><div><div style="font-size:10px;font-weight:700;color:#111413;">Amazon</div><div style="font-size:8px;color:#5A625F;">amazon.in</div></div></div>
+  <div style="height:1px;background:#ECEEEB;"></div>
+  <div style="display:flex;align-items:center;gap:7px;"><div style="width:22px;height:22px;border-radius:50%;background:#EDE9FE;color:#5B21B6;display:grid;place-items:center;font-size:10px;font-weight:700;">S</div><div><div style="font-size:10px;font-weight:700;color:#111413;">Swiggy</div><div style="font-size:8px;color:#5A625F;">in.swiggy.android</div></div></div>
+</div>
+
+      </div>
+    </div></div>
+    <div class="p-right">
+    <div style="width:196px;height:392px;background:#111413;border-radius:28px;padding:7px;border:1.5px solid rgba(255,255,255,0.18);box-shadow:0 24px 48px rgba(0,0,0,0.55);display:flex;">
+      <div style="flex:1;background:#0D0F0E;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;">
+        <div style="width:44px;height:10px;background:#111413;border-radius:999px;margin:7px auto 5px;"></div>
+        
+<div style="padding:4px 12px 6px;">
+  <span style="font-size:14px;font-weight:800;color:#F1F3F2;">Settings</span>
+</div>
+<div style="padding:4px 12px;font-size:7.5px;font-weight:700;letter-spacing:0.08em;color:#8A9490;">BACKUP & SYNC</div>
+<div style="margin:0 10px 8px;background:#161918;border:1px solid #262B29;border-radius:12px;padding:7px 8px;display:flex;flex-direction:column;gap:7px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <div><div style="font-size:9.5px;font-weight:700;color:#F1F3F2;">Google Drive</div><div style="font-size:7.5px;color:#8A9490;">appDataFolder</div></div>
+    <span style="font-size:7.5px;font-weight:700;background:#11291B;color:#86EFAC;padding:2px 6px;border-radius:999px;">Synced</span>
+  </div>
+  <div style="height:1px;background:#222725;"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <div><div style="font-size:9.5px;font-weight:700;color:#F1F3F2;">Cloud Key E2EE</div><div style="font-size:7.5px;color:#8A9490;">Block Store</div></div>
+    <span style="font-size:7.5px;font-weight:700;background:#11291B;color:#86EFAC;padding:2px 6px;border-radius:999px;">Active</span>
+  </div>
+</div>
+<div style="padding:4px 12px;font-size:7.5px;font-weight:700;letter-spacing:0.08em;color:#8A9490;">AUTOFILL & CSV</div>
+<div style="margin:0 10px 8px;background:#161918;border:1px solid #262B29;border-radius:12px;padding:7px 8px;display:flex;flex-direction:column;gap:7px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <div><div style="font-size:9.5px;font-weight:700;color:#F1F3F2;">Android Autofill</div><div style="font-size:7.5px;color:#8A9490;">Apps & Chrome</div></div>
+    <span style="font-size:7.5px;font-weight:700;background:#11291B;color:#86EFAC;padding:2px 6px;border-radius:999px;">Active</span>
+  </div>
+  <div style="height:1px;background:#222725;"></div>
+  <div><div style="font-size:9.5px;font-weight:700;color:#F1F3F2;">Import / Export CSV</div><div style="font-size:7.5px;color:#8A9490;">Google · Apple · Bitwarden</div></div>
+</div>
+
+      </div>
+    </div></div>
+    <div class="p-center">
+    <div style="width:196px;height:392px;background:#111413;border-radius:28px;padding:7px;border:1.5px solid rgba(255,255,255,0.18);box-shadow:0 24px 48px rgba(0,0,0,0.55);display:flex;">
+      <div style="flex:1;background:#F6F7F5;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;">
+        <div style="width:44px;height:10px;background:#111413;border-radius:999px;margin:7px auto 5px;"></div>
+        
+<div style="padding:4px 12px 6px;display:flex;justify-content:space-between;align-items:center;">
+  <span style="font-size:14px;font-weight:800;color:#111413;">Passwords</span>
+  <span style="font-size:8px;font-weight:700;color:#525B57;background:#FFFFFF;border:1px solid #E6E8E4;padding:2px 6px;border-radius:999px;">● Backed up</span>
+</div>
+<div style="margin:0 10px 7px;background:#E6F6EC;border:1px solid rgba(21,128,61,0.22);border-radius:10px;padding:5px 7px;display:flex;align-items:center;justify-content:space-between;">
+  <div><div style="font-size:8.5px;font-weight:700;color:#15803D;">🔓 Unlocked</div><div style="font-size:7.5px;color:#15803D;">4:38 left</div></div>
+  <span style="background:#FFFFFF;border:1px solid rgba(21,128,61,0.3);color:#15803D;font-size:8px;font-weight:700;padding:2px 7px;border-radius:999px;">Lock</span>
+</div>
+<div style="margin:0 10px 7px;background:#FFFFFF;border:1px solid #E6E8E4;border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:5px;">
+  <div style="display:flex;align-items:center;gap:6px;"><div style="width:20px;height:20px;border-radius:50%;background:#E6F4F1;color:#0F766E;display:grid;place-items:center;font-size:9px;font-weight:700;">H</div><div><div style="font-size:9.5px;font-weight:700;color:#111413;">HDFC Bank</div><div style="font-size:7.5px;color:#5A625F;">hdfcbank.com</div></div></div>
+  <div style="height:1px;background:#ECEEEB;"></div>
+  <div style="display:flex;align-items:center;gap:6px;"><div style="width:20px;height:20px;border-radius:50%;background:#EAF2FA;color:#1D4ED8;display:grid;place-items:center;font-size:9px;font-weight:700;">G</div><div><div style="font-size:9.5px;font-weight:700;color:#111413;">GitHub</div><div style="font-size:7.5px;color:#5A625F;">github.com</div></div></div>
+</div>
+<div style="margin-top:auto;background:#FFFFFF;border-top:1px solid #E6E8E4;border-radius:16px 16px 0 0;padding:7px 10px 10px;box-shadow:0 -6px 16px rgba(17,20,19,0.08);">
+  <div style="width:24px;height:3px;background:#D5D9D3;border-radius:999px;margin:0 auto 7px;"></div>
+  <div style="display:flex;align-items:center;gap:7px;margin-bottom:7px;">
+    <div style="width:24px;height:24px;border-radius:50%;background:#E6F4F1;color:#0F766E;display:grid;place-items:center;font-size:10px;font-weight:800;">H</div>
+    <div><div style="font-size:10.5px;font-weight:700;color:#111413;">HDFC Bank</div><div style="font-size:7.5px;color:#5A625F;">Banking · hdfcbank.com</div></div>
+  </div>
+  <div style="background:#F6F7F5;border:1px solid #E6E8E4;border-radius:10px;padding:6px 8px;margin-bottom:8px;">
+    <div style="font-size:7px;color:#5A625F;font-weight:600;">Phone number</div>
+    <div style="font-size:9.5px;color:#111413;font-weight:600;margin-bottom:5px;">+91 98765 43210</div>
+    <div style="height:1px;background:#E6E8E4;margin-bottom:5px;"></div>
+    <div style="font-size:7px;color:#5A625F;font-weight:600;">Password</div>
+    <div class="mono" style="font-size:9.5px;color:#111413;letter-spacing:0.06em;">••••••••••••</div>
+  </div>
+  <div style="background:#0F766E;color:#FFFFFF;border-radius:999px;padding:7px;text-align:center;font-size:9.5px;font-weight:700;">Copy Password</div>
+</div>
+
+      </div>
+    </div></div>
+  </div>
+</body></html>

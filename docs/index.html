@@ -67,76 +67,37 @@
           </div>
         </div>
 
-        <div class="phone-wrap" aria-label="SecuroPass Android UI Preview">
-          <div class="phone-frame">
-            <div class="phone-screen">
-              <div class="phone-notch" aria-hidden="true"></div>
-
-              <div class="mock-topbar">
-                <span class="mock-title">Passwords</span>
-                <div class="mock-pills">
-                  <span class="mock-pill mock-pill-sync"><span class="mock-dot"></span>Backed up</span>
-                  <span class="mock-pill mock-pill-unlock">4:38</span>
-                </div>
-              </div>
-
-              <div class="mock-search">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <span>Search passwords</span>
-              </div>
-
-              <div class="mock-list">
-                <div class="mock-row">
-                  <div class="mock-avatar av-teal">H</div>
-                  <div class="mock-row-text">
-                    <div class="mock-row-title">HDFC Bank</div>
-                    <div class="mock-row-sub">hdfcbank.com</div>
-                  </div>
-                </div>
-                <div class="mock-row">
-                  <div class="mock-avatar av-blue">G</div>
-                  <div class="mock-row-text">
-                    <div class="mock-row-title">GitHub</div>
-                    <div class="mock-row-sub">github.com</div>
-                  </div>
-                </div>
-                <div class="mock-row">
-                  <div class="mock-avatar av-sand">J</div>
-                  <div class="mock-row-text">
-                    <div class="mock-row-title">JioFiber Wi-Fi</div>
-                    <div class="mock-row-sub">Wi-Fi</div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mock-sheet">
-                <div class="mock-handle" aria-hidden="true"></div>
-                <div class="mock-sheet-head">
-                  <div class="mock-avatar av-teal">H</div>
-                  <div class="mock-row-text">
-                    <div class="mock-row-title">HDFC Bank</div>
-                    <div class="mock-row-sub">Banking · hdfcbank.com</div>
-                  </div>
-                </div>
-                <div class="mock-sheet-box">
-                  <div class="mock-field">
-                    <div class="mock-label">Phone number</div>
-                    <div class="mock-val">+91 98765 43210</div>
-                  </div>
-                  <div class="mock-field">
-                    <div class="mock-label">Password</div>
-                    <div class="mock-val mock-val-mono">••••••••••••••</div>
-                  </div>
-                </div>
-                <div class="mock-copy-btn">Copy Password</div>
-              </div>
-
-              <div class="mock-nav">
-                <div class="mock-nav-active">Passwords</div>
-                <div class="mock-nav-muted">Settings</div>
-              </div>
+        <div class="phone-wrap hero-media" aria-label="SecuroPass 79-second App Walkthrough Video">
+          <div class="phone-frame phone-stage">
+            <div class="video-shell">
+              <video
+                id="story-video"
+                class="story-video"
+                poster="./assets/video-poster.webp"
+                playsinline
+                preload="metadata"
+              >
+                <source src="./assets/securopass-story.mp4" type="video/mp4" />
+                Your browser does not support HTML5 video.
+              </video>
+              <button
+                type="button"
+                class="video-play-overlay"
+                id="video-play-btn"
+                aria-label="Play SecuroPass app walkthrough video"
+              >
+                <span class="play-circle" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l11.02-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14Z"/>
+                  </svg>
+                </span>
+                <span class="play-caption">Watch App Walkthrough</span>
+              </button>
             </div>
           </div>
+          <p class="media-footnote">
+            See SecuroPass in action — fingerprint unlock, Drive backup &amp; offline Health Check.
+          </p>
         </div>
       </div>
     </section>
@@ -351,10 +312,35 @@
       <span>SecuroPass · Open Source (GPL-3.0) · Built by Gowtham Venkat</span>
       <div class="footer-links">
         <a href="./privacy.html">Privacy Policy</a>
-        <a href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/GVRGowtham/securopass" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="mailto:gowthamvenkat2605@gmail.com">Contact</a>
       </div>
     </div>
   </footer>
+
+  <script>
+    (() => {
+      const video = document.getElementById('story-video');
+      const playBtn = document.getElementById('video-play-btn');
+      if (!video || !playBtn) return;
+
+      playBtn.addEventListener('click', () => {
+        video.controls = true;
+        playBtn.classList.add('is-hidden');
+        const p = video.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            playBtn.classList.remove('is-hidden');
+          });
+        }
+      });
+
+      video.addEventListener('ended', () => {
+        video.controls = false;
+        video.currentTime = 0;
+        playBtn.classList.remove('is-hidden');
+      });
+    })();
+  </script>
 </body>
 </html>

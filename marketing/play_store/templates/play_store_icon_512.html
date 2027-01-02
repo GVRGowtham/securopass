@@ -1,0 +1,32 @@
+<!DOCTYPE html><html><head><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+.mono { font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace; }
+
+body {
+  width: 512px; height: 512px;
+  background: radial-gradient(circle at 38% 28%, #16685E 0%, #0F4C45 52%, #082E29 100%);
+  display: grid; place-items: center;
+  position: relative;
+}
+.ring {
+  position: absolute; width: 420px; height: 420px; border-radius: 50%;
+  border: 1.5px solid rgba(209, 250, 229, 0.10);
+}
+.shield {
+  width: 344px; height: 344px;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.34));
+}
+</style></head><body>
+  <div class="ring"></div>
+  <div class="shield"><svg viewBox="0 0 108 108" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <path d="M54 14 L84 25 V52 C84 72 71 88 54 94 C37 88 24 72 24 52 V25 Z" fill="#FFFFFF"/>
+  <path d="M54 22 L76 30.5 V52 C76 67.5 66 80 54 85.2 C42 80 32 67.5 32 52 V30.5 Z" fill="#0F4C45"/>
+  <circle cx="54" cy="48" r="7.5" fill="#D1FAE5"/>
+  <path d="M50 53 H58 L60 70 H48 Z" fill="#D1FAE5"/>
+</svg></div>
+</body></html>
